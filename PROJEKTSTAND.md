@@ -6,7 +6,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Phase 1 – Grundgerüst geschrieben, Frontend-Build und Pi-Deployment noch nicht ausprobiert |
+| **Status** | Phase 1 abgeschlossen – Hearth 0.1.0 läuft auf dem Pi (http://192.168.178.28:8091). Nächstes: Phase 2 Haushalt |
 | **Ordner** | `D:\99_claude-workspace\projects\hearth` (eigenes Git-Repo, lokal, ohne Remote) |
 | **Design System** | Werkstatt als Submodul `vendor/styleguides`, Tag `werkstatt-v1.1.0` |
 | **Zuletzt aktualisiert** | 2026-12-01 |
@@ -229,7 +229,7 @@ haushalt_log         id, typ (aufgabe/pflanze), ref_id, person_id, zeitpunkt
 | Phase | Inhalt | Status |
 | --- | --- | --- |
 | 0 | Planung: Architektur, Stack, UI/UX, offene Fragen klären | erledigt |
-| 1 | Grundgerüst: Kern, Modul-Registry, Profile, Navigation, Werkstatt eingebunden, Deployment auf Pi (PWA erst mit HTTPS) | **Code fertig, Build + Pi offen** |
+| 1 | Grundgerüst: Kern, Modul-Registry, Profile, Navigation, Werkstatt eingebunden, Deployment auf Pi (PWA erst mit HTTPS) | erledigt (2026-12-01) |
 | 2 | Modul Haushalt (Aufgaben + Pflanzen) – geringste Abhängigkeiten, schneller Nutzen | – |
 | 3 | Modul Gerichte | – |
 | 4 | Modul Kalender + Geburtstage (Google) | – |
@@ -260,10 +260,10 @@ haushalt_log         id, typ (aufgabe/pflanze), ref_id, person_id, zeitpunkt
 
 - **2026-12-01** – Phase 1 Grundgerüst geschrieben (über Nacht, ohne Rückfragen; Annahmen P1–P12 in 7.1). Backend: FastAPI-Factory `hearth.app:create_app`, SQLite (WAL) mit Migrationen je Modul und Präfix-Prüfung, Modul-Registry über `module.json` (kaputte Module werden markiert, Rest läuft), Profile Jan/Julia, Module an/aus zur Laufzeit, Ereignis-Bus, `hearth.modul_api` als einzige Schnittstelle für Module, Auslieferung des SPA-Frontends. Frontend: SvelteKit 2 / Svelte 5 statisch, „Wer bist du?“, `ws-app`/`ws-nav`, Heute (Widgets der Module, sonst Hinweis), Mehr (Profil, Hell/Dunkel, Module an/aus, Version), Modulseiten `/<id>/…`. Deploy: `deploy/Containerfile`, `paket_bauen.sh`, `aufspielen.sh`, `pi/einrichten.sh`, `pi/aktualisieren.sh` (`podman generate systemd --new`). Doku: `README.md`, `INSTALLATION.md`, `modules/README.md`. **Getestet:** 15 Backend-Tests (Migrationen, Präfix-Regel, Registry, Fehler-Isolation, Einstellungen) grün mit Python 3.14; Shell-Skripte syntaktisch geprüft. **Nicht getestet:** 6 API-Tests (übersprungen) und der Frontend-Build, weil auf dem PC weder Node noch pip vorhanden sind und die Installation in dieser Sitzung nicht erlaubt war; Podman-Teil mangels Pi-Zugriff ebenfalls ungetestet.
 
+- **2026-12-01** – Jan hat in WSL Node und venv eingerichtet. Backend-Tests: 20/21, der Test zur Modul-Reihenfolge hatte eine falsche Erwartung (Code sortiert korrekt nach `position`) → Test korrigiert, Path-Traversal-Test ergänzt, `requirements-dev.txt` auf `httpx2` (Starlette-Warnung). Danach alle 21 Tests grün (fastapi 0.165, starlette 1.10, uvicorn 0.55, Python 3.14). Frontend-Build erfolgreich; lokal mit Backend geprüft (Wer bist du?, Heute, Mehr, Platzhalter; Handy und Desktop, keine Konsolenfehler). **Auf dem Pi mit `./deploy/aufspielen.sh` installiert, läuft und ist erreichbar.** Phase 1 abgeschlossen.
+
 ## 11. Nächster Schritt
 
-1. **Jan:** PC vorbereiten (Node + Python-venv in WSL, siehe `INSTALLATION.md` Abschnitt 1), dann `backend/.venv/bin/python -m unittest discover -s tests -t .` (alle 21 Tests) und `cd frontend && npm install && npm run build`. Fehler aus dem ersten Build beheben, `package-lock.json` committen.
-2. Lokal ansehen (`INSTALLATION.md` Abschnitt 2, Variante B) und mit dem Entwurf vergleichen.
-3. Pi: `apt install uidmap slirp4netns`, dann `./deploy/aufspielen.sh`; auf Handy und Tablet „Zum Startbildschirm“.
-4. Annahmen P1–P12 bestätigen oder ändern; optional GitHub-Remote für `hearth` anlegen.
-5. Danach Phase 2: Modul Haushalt (Aufgaben + Pflanzen) nach dem freigegebenen Entwurf.
+1. **Jan:** Auf Handys und Tablet http://192.168.178.28:8091 öffnen → „Zum Startbildschirm hinzufügen“; nach ein paar Tagen Speicher auf dem Pi ansehen (`free -h`, `podman stats --no-stream` als `hearth`).
+2. **Jan:** Annahmen P1–P12 (Abschnitt 7.1) bestätigen oder ändern; optional GitHub-Remote für `hearth` anlegen; `frontend/package-lock.json` committen, falls noch nicht geschehen.
+3. **Phase 2: Modul Haushalt** (Aufgaben + Pflanzen) nach dem freigegebenen Entwurf: `modules/haushalt/` mit Migration (`haushalt_aufgabe`, `haushalt_pflanze`, `haushalt_log`), Router, Seite (Tabs Aufgaben/Pflanzen, Gruppierung nach Raum, Abhaken mit Rückgängig, Details mit Verlauf, Hinzufügen, „Nur meine“) und Widget für „Heute“; `stand` auf `bereit`.
