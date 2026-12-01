@@ -18,6 +18,7 @@
   import Icon from '$kern/Icon.svelte';
   import Icons from '$kern/Icons.svelte';
   import Leer from '$kern/Leer.svelte';
+  import Toast from '$kern/Toast.svelte';
   import WerBistDu from '$kern/WerBistDu.svelte';
 
   let { children } = $props();
@@ -94,4 +95,5 @@
       {@render children()}
     </main>
   </div>
+  <Toast />
 {/if}

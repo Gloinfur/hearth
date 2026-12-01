@@ -3,10 +3,10 @@
   "name": "Haushalt",
   "icon": "broom",
   "position": 40,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "aktiv": true,
-  "stand": "geplant",
+  "stand": "bereit",
   "phase": 2,
-  "widget": false,
-  "beschreibung": "Wiederkehrende Aufgaben je Raum und Pflanzen mit Gieß-Intervall. Kommt in Phase 2."
+  "widget": true,
+  "beschreibung": "Wiederkehrende Aufgaben je Raum und Pflanzen je Standort, abhaken setzt den nächsten Termin."
 }

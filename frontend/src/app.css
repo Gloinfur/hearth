@@ -59,6 +59,41 @@ h1, h2, h3, p { margin: 0; }
    Weitere Module stehen dort nur unter „Mehr“, in der Seitenleiste (ab 900 px) alle. */
 @media (max-width: 899px) { .hn-nav-extra { display: none !important; } }
 
+/* Korrektur zu Werkstatt v1.1.0: die Markierung des aktiven Tabs (bottom: -1px) ragt 1 px aus .ws-tabs
+   (overflow-x: auto) heraus, Chrome zeigt dann Scrollpfeile. Für Werkstatt v1.1.1 vormerken. */
+.ws-tab[aria-selected="true"]::after { bottom: 0; }
+
+/* Werkzeugleiste über Listen */
+.hn-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-4); }
+.hn-toolbar .ws-btn--primary { margin-left: auto; }
+
+/* Formulare */
+.hn-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.hn-fieldset legend { padding: 0; margin-bottom: 6px; }
+.hn-inline { display: flex; align-items: center; gap: var(--space-2); color: var(--ink-muted); }
+.hn-zahl { width: 88px; text-align: right; }
+
+/* ---------- Bottom Sheet / Dialog (Sheet.svelte) ---------- */
+.hn-sheet { width: 100%; max-width: 480px; margin: auto auto 0; padding: 0;
+  border: 1px solid var(--border); border-radius: var(--radius-lg) var(--radius-lg) 0 0; background: var(--surface-3); color: var(--ink);
+  box-shadow: var(--shadow-popover); max-height: 90dvh; overflow: auto; }
+.hn-sheet > .ws-stack { padding: var(--space-4) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom)); }
+.hn-sheet::backdrop { background: rgba(0, 0, 0, 0.5); }
+@media (min-width: 600px) { .hn-sheet { margin: auto; border-radius: var(--radius-lg); } }
+.hn-sheet__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.hn-sheet__foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); padding-top: var(--space-2); }
+.hn-sheet__foot .hn-links { margin-right: auto; }
+.hn-log { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.hn-log li { display: flex; align-items: center; gap: var(--space-2); font-size: 13px; }
+.hn-log time { font: 400 12px/16px var(--font-mono); color: var(--ink-subtle); margin-left: auto; }
+
+/* ---------- Toast (Toast.svelte) ---------- */
+.hn-toast { position: fixed; z-index: var(--z-toast); left: var(--space-4); right: var(--space-4); bottom: calc(76px + env(safe-area-inset-bottom));
+  max-width: 480px; margin: 0 auto; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  background: var(--surface-3); border: 1px solid var(--border-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-popover); font-size: 13px; line-height: 18px; }
+.hn-toast span { flex: 1; }
+@media (min-width: 900px) { .hn-toast { bottom: var(--space-6); left: 248px; } }
+
 /* Module unter „Mehr“ */
 .hn-modul-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .hn-dl { display: grid; grid-template-columns: auto 1fr; gap: var(--space-2) var(--space-4); margin: 0; font-size: 14px; }

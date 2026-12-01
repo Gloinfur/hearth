@@ -6,7 +6,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Phase 1 abgeschlossen – Hearth 0.1.0 läuft auf dem Pi (http://192.168.178.28:8091). Nächstes: Phase 2 Haushalt |
+| **Status** | Phase 2 (Haushalt) fertig als Hearth 0.2.0, lokal getestet; Aufspielen auf den Pi durch Jan steht aus. Auf dem Pi läuft noch 0.1.0 |
 | **Ordner** | `D:\99_claude-workspace\projects\hearth` (eigenes Git-Repo, lokal, ohne Remote) |
 | **Design System** | Werkstatt als Submodul `vendor/styleguides`, Tag `werkstatt-v1.1.0` |
 | **Zuletzt aktualisiert** | 2026-12-01 |
@@ -170,10 +170,12 @@ kern_personen        id, name, kuerzel, farbe, rolle   -- Jan, Julia; Charlotte 
 gerichte_gericht     id, name, beschreibung, rezept_text, dauer_min, tags, charlotte_favorit, zuletzt_gekocht
 gerichte_zutat       id, gericht_id, name, menge, einheit
 gerichte_bewertung   gericht_id, person_id, mag_es (ja/nein/geht so)
-haushalt_aufgabe     id, name, raum, intervall_tage, zuletzt_erledigt, zustaendig_person_id (Pflicht)
-haushalt_pflanze     id, name, standort, intervall_tage, hinweis, zuletzt_gegossen
-haushalt_log         id, typ (aufgabe/pflanze), ref_id, person_id, zeitpunkt
+haushalt_aufgabe     id, name, raum, intervall_tage, zustaendig (Pflicht), hinweis, zuletzt, angelegt, geloescht
+haushalt_pflanze     id, name, standort, intervall_tage, hinweis, zuletzt, angelegt, geloescht
+haushalt_log         id, typ (aufgabe/pflanze), ref_id, person, datum, zeitpunkt, vorher
 ```
+
+Haushalt umgesetzt in Phase 2 (`modules/haushalt/backend/migrations/001_haushalt.sql`); Fälligkeit wird nicht gespeichert, sondern berechnet (siehe 7.2).
 
 ---
 
@@ -211,6 +213,21 @@ haushalt_log         id, typ (aufgabe/pflanze), ref_id, person_id, zeitpunkt
 | P11 | Speichergrenze 256 MB für den Container, nur wenn der Pi den cgroup-Speichercontroller an Benutzer delegiert | Schützt FHEM und lwz-dash; fällt sonst still weg |
 | P12 | Vor jedem Update sichert das Skript die Datenbank nach `/opt/hearth/sicherung/` (letzte 10), die letzten 3 Versionen bleiben für ein Zurück | Einfaches Zurück bis zum Backup-Konzept in Phase 5 |
 
+### 7.2 Annahmen aus Phase 2 (2026-12-01, von Claude ohne Rückfrage getroffen, bitte bestätigen oder ändern)
+
+| Nr. | Annahme | Warum |
+| --- | --- | --- |
+| H1 | Nächster Termin = zuletzt erledigt + Intervall, berechnet vom Backend in Europe/Berlin. Neu Angelegtes ist **ab heute fällig**. Intervall ändern verschiebt den Termin sofort | Wie im Entwurf (A3); ein „heute“ für alle Geräte |
+| H2 | Abhaken zählt einmal pro Tag; ein zweiter Tipp am selben Tag (Haken oder „Rückgängig“, 6 s) nimmt es zurück und stellt den alten Stand wieder her. Zurücknehmen geht nur am selben Tag | Wie im Entwurf; verhindert doppelte Einträge im Verlauf |
+| H3 | Raum (Aufgabe) und Standort (Pflanze) sind freier Text mit Vorschlägen aus **allen** bisherigen Räumen und Standorten, damit Pflanzen und Aufgaben dieselben Raumnamen nutzen | Raumzuordnung der Pflanzen; keine eigene Raumverwaltung nötig |
+| H4 | „Bearbeiten“ (im Entwurf noch ausgegraut) und „Löschen“ sind eingebaut. Gelöschtes verschwindet aus der App, bleibt aber mit Zeitstempel in der Datenbank, der Verlauf geht nicht verloren | Fehler müssen korrigierbar sein |
+| H5 | Hinweis-Feld gibt es auch bei Aufgaben (optional), nicht nur bei Pflanzen | z. B. „Abfluss mit reinigen“ |
+| H6 | „Nur meine“ merkt sich jedes Gerät | Wer es einschaltet, will es meist dauerhaft |
+| H7 | Die App lädt die Haushaltsdaten neu, sobald sie wieder in den Vordergrund kommt (kein Echtzeit-Abgleich) | Julia hakt am Handy ab, Jan sieht es beim nächsten Öffnen |
+| H8 | Start **ohne** Beispieldaten: Aufgaben und Pflanzen legen Jan und Julia selbst an | Zuständigkeiten und Pflanzen kennt nur ihr |
+| H9 | Die Kennzahlen-Leiste aus dem Entwurf (Überfällig, Heute fällig, Termine) kommt erst in Phase 5, weil „Termine“ das Kalendermodul braucht. „Heute“ zeigt jetzt die Kacheln „Haushalt fällig“ und „Pflanzen gießen“ | Modulgrenzen: Kennzahlen über mehrere Module gehören zur Heute-Seite |
+| H10 | `Sheet` (Bottom Sheet) und `toast()` liegen im Kern (`$kern`), damit Gerichte und andere Module sie mitbenutzen | Hearth-eigene Bausteine laut Abschnitt 5 |
+
 ## 8. Offene Fragen
 
 - [x] Variante A (FastAPI) oder B (PocketBase)? → **A, entschieden 2026-11-30**
@@ -230,7 +247,7 @@ haushalt_log         id, typ (aufgabe/pflanze), ref_id, person_id, zeitpunkt
 | --- | --- | --- |
 | 0 | Planung: Architektur, Stack, UI/UX, offene Fragen klären | erledigt |
 | 1 | Grundgerüst: Kern, Modul-Registry, Profile, Navigation, Werkstatt eingebunden, Deployment auf Pi (PWA erst mit HTTPS) | erledigt (2026-12-01) |
-| 2 | Modul Haushalt (Aufgaben + Pflanzen) – geringste Abhängigkeiten, schneller Nutzen | – |
+| 2 | Modul Haushalt (Aufgaben + Pflanzen) – geringste Abhängigkeiten, schneller Nutzen | fertig (2026-12-01), Aufspielen offen |
 | 3 | Modul Gerichte | – |
 | 4 | Modul Kalender + Geburtstage (Google) | – |
 | 5 | „Heute“-Seite mit Widgets, Feinschliff, Backup | – |
@@ -262,8 +279,12 @@ haushalt_log         id, typ (aufgabe/pflanze), ref_id, person_id, zeitpunkt
 
 - **2026-12-01** – Jan hat in WSL Node und venv eingerichtet. Backend-Tests: 20/21, der Test zur Modul-Reihenfolge hatte eine falsche Erwartung (Code sortiert korrekt nach `position`) → Test korrigiert, Path-Traversal-Test ergänzt, `requirements-dev.txt` auf `httpx2` (Starlette-Warnung). Danach alle 21 Tests grün (fastapi 0.165, starlette 1.10, uvicorn 0.55, Python 3.14). Frontend-Build erfolgreich; lokal mit Backend geprüft (Wer bist du?, Heute, Mehr, Platzhalter; Handy und Desktop, keine Konsolenfehler). **Auf dem Pi mit `./deploy/aufspielen.sh` installiert, läuft und ist erreichbar.** Phase 1 abgeschlossen.
 
+- **2026-12-01** – Phase 2 Modul Haushalt umgesetzt (Annahmen H1–H10 in 7.2), Version **0.2.0**. Backend `modules/haushalt/backend/`: Migration `001_haushalt.sql`, Routen für `aufgaben` und `pflanzen` (Liste, anlegen, ändern, löschen, abhaken, zurücknehmen, Verlauf), Zuständig nur Jan/Julia, Ereignis `haushalt.erledigt`. Frontend `modules/haushalt/frontend/`: Seite mit Tabs Aufgaben/Pflanzen, gruppiert nach Raum/Standort, Status rot/blau/grün mit Icon und Text, Abhaken mit Rückgängig, Details mit Verlauf, Hinzufügen/Bearbeiten/Löschen, „Nur meine“; Widget für „Heute“ (Haushalt fällig, Pflanzen gießen). Kern: `Sheet` und `toast()` neu in `$kern`; Korrektur für 1-px-Überlauf der Werkstatt-Tabs in `app.css` (für Werkstatt v1.1.1 vormerken). **Getestet:** 31 Backend-Tests grün (10 neu für Haushalt), Frontend-Build ok, im Browser lokal geprüft (Handy und Desktop: Abhaken, Rückgängig, Details, Bearbeiten, Anlegen, überfällig rot; keine Konsolenfehler). **Nicht getestet:** auf dem Pi (kein Zugriff).
+
 ## 11. Nächster Schritt
 
-1. **Jan:** Auf Handys und Tablet http://192.168.178.28:8091 öffnen → „Zum Startbildschirm hinzufügen“; nach ein paar Tagen Speicher auf dem Pi ansehen (`free -h`, `podman stats --no-stream` als `hearth`).
-2. **Jan:** Annahmen P1–P12 (Abschnitt 7.1) bestätigen oder ändern; optional GitHub-Remote für `hearth` anlegen; `frontend/package-lock.json` committen, falls noch nicht geschehen.
-3. **Phase 2: Modul Haushalt** (Aufgaben + Pflanzen) nach dem freigegebenen Entwurf: `modules/haushalt/` mit Migration (`haushalt_aufgabe`, `haushalt_pflanze`, `haushalt_log`), Router, Seite (Tabs Aufgaben/Pflanzen, Gruppierung nach Raum, Abhaken mit Rückgängig, Details mit Verlauf, Hinzufügen, „Nur meine“) und Widget für „Heute“; `stand` auf `bereit`.
+1. **Jan:** Hearth 0.2.0 aufspielen: in WSL `cd /mnt/d/99_claude-workspace/projects/hearth && ./deploy/aufspielen.sh` (baut, testet, sichert die Datenbank, startet neu). Danach unter „Haushalt“ die eigenen Aufgaben und Pflanzen anlegen.
+2. **Jan:** Annahmen H1–H10 (7.2) und P1–P12 (7.1) bestätigen oder ändern.
+3. **Jan:** Auf Handys und Tablet „Zum Startbildschirm hinzufügen“; nach ein paar Tagen Speicher auf dem Pi ansehen (`free -h`, `podman stats --no-stream` als `hearth`).
+4. **Werkstatt v1.1.1:** Tab-Markierung `bottom: 0` statt `-1px` (Korrektur steht bisher nur in Hearths `app.css`).
+5. **Phase 3: Modul Gerichte** (Sammlung, Charlotte-Favorit, Zutaten/Rezept, „Was kochen wir?“).

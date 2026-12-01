@@ -68,4 +68,6 @@ export default { Seite, Widget };
 </script>
 ```
 
+Bausteine aus `$kern`: `api`, `zustand`, `person`, `ichPerson`, `datum`, `Icon`, `Avatar`, `Leer`, `Sheet` (Bottom Sheet/Dialog, `bind:offen`), `toast(text, rueckgaengig?)` (Meldung unten, optional mit „Rückgängig“). Vollständiges Beispiel: `modules/haushalt/`.
+
 Module-Frontends liegen außerhalb von `frontend/`. Sie importieren nur `svelte` und `$kern`, keine eigenen npm-Pakete.
