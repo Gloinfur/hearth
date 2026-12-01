@@ -65,7 +65,8 @@ class Api(unittest.TestCase):
 
     def test_module_liste(self):
         m = {x["id"]: x for x in self.client.get("/api/kern/module").json()}
-        self.assertEqual(list(m), ["beispiel", "frech", "geplant"])
+        # Sortiert nach position: beispiel 10, geplant 50, frech ohne Angabe = 100
+        self.assertEqual(list(m), ["beispiel", "geplant", "frech"])
         self.assertTrue(m["beispiel"]["aktiv"])
         self.assertFalse(m["frech"]["aktiv"])
         self.assertIn("kern_frech", m["frech"]["fehler"])
@@ -98,7 +99,14 @@ class Api(unittest.TestCase):
         r = self.client.get("/_app/immutable/a.js")
         self.assertIn("immutable", r.headers["cache-control"])
         self.assertEqual(self.client.get("/api/gibtsnicht").status_code, 404)
-        self.assertIn("<title>Hearth", self.client.get("/../../etc/passwd").text)
+        # Pfade außerhalb des Frontend-Ordners liefern nie die Datei, sondern die App-Seite (index.html)
+        geheim = self.einst.static_dir.parent / "geheim.txt"
+        geheim.write_text("GEHEIM", encoding="utf-8")
+        for pfad in ("/../geheim.txt", "/%2e%2e/geheim.txt", "/_app/..%2f..%2fgeheim.txt", "/..%5cgeheim.txt"):
+            with self.subTest(pfad=pfad):
+                r = self.client.get(pfad)
+                self.assertNotIn("GEHEIM", r.text)
+                self.assertIn(r.status_code, (200, 404))
 
     def test_daten_bleiben_nach_neustart(self):
         from hearth.app import create_app
