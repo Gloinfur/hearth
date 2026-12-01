@@ -6,10 +6,10 @@
 
 | | |
 | --- | --- |
-| **Status** | Phase 0 – Planung (Architektur, Stack, UI/UX) |
-| **Ordner** | `D:\99_claude-workspace\projects\hearth` |
-| **Design System** | Werkstatt (`projects/my_styleguides/werkstatt`, Tag `werkstatt-v1.1.0`) |
-| **Zuletzt aktualisiert** | 2026-11-30 |
+| **Status** | Phase 1 – Grundgerüst geschrieben, Frontend-Build und Pi-Deployment noch nicht ausprobiert |
+| **Ordner** | `D:\99_claude-workspace\projects\hearth` (eigenes Git-Repo, lokal, ohne Remote) |
+| **Design System** | Werkstatt als Submodul `vendor/styleguides`, Tag `werkstatt-v1.1.0` |
+| **Zuletzt aktualisiert** | 2026-12-01 |
 
 ---
 
@@ -194,6 +194,23 @@ haushalt_log         id, typ (aufgabe/pflanze), ref_id, person_id, zeitpunkt
 | 2026-11-30 | Projektname „Hearth“ | Gewählt von Gloin |
 | 2026-11-30 | V1 ohne HTTPS: HTTP im Heimnetz + Startbildschirm-Verknüpfung (zuvor kurz eigene CA erwogen, verworfen) | Weniger Einrichtungsaufwand; mkcert bleibt spätere Option |
 
+### 7.1 Annahmen aus Phase 1 (2026-12-01, von Claude ohne Rückfrage getroffen, bitte bestätigen oder ändern)
+
+| Nr. | Annahme | Warum |
+| --- | --- | --- |
+| P1 | `hearth` ist jetzt ein eigenes Git-Repo (lokal, zwei Commits, **kein Remote, nicht gepusht**). Werkstatt als Submodul über `https://github.com/Gloinfur/my_styleguides.git` | Submodul braucht ein Repo; https klappt auch ohne SSH-Schlüssel (z. B. auf dem Pi) |
+| P2 | Schriften lokal über `@fontsource` statt Google Fonts; daher wird nicht `werkstatt.css` eingebunden, sondern `tokens.css` + `components.css` plus die drei Basiszeilen | Keine Anfragen der Familiengeräte an Google, funktioniert ohne Internet; Werkstatt bleibt unverändert |
+| P3 | Modul-Frontends liegen in `modules/<id>/frontend/` und werden beim Build per `import.meta.glob` gefunden; gemeinsame Bausteine über den Alias `$kern` | Ein Modul = ein Ordner, wie in 2.3 geplant |
+| P4 | Module ohne fertige Funktion (Kalender, Essen, Haushalt) sind mit `"stand": "geplant"` eingetragen und zeigen eine Platzhalterseite | Navigation steht schon wie im Entwurf |
+| P5 | Module an/aus schaltet jedes Profil unter „Mehr“, gespeichert in `kern_einstellungen`, wirkt ohne Neustart (API des Moduls antwortet dann 404) | Regel 4 aus 2.3 |
+| P6 | Migrationen sind SQL-Dateien `NNN_name.sql` je Modul (kein Alembic); der Kern lehnt Migrationen ab, die Tabellen ohne `<id>_`-Präfix anfassen | Erzwingt Regel 1 aus 2.3, keine Zusatzbibliothek |
+| P7 | Charlotte steht als Person mit Rolle `bezug` in `kern_personen` (nicht wählbar) | Für „Charlotte-Favorit“ in Phase 3 |
+| P8 | Handy-Navigation: Heute + die ersten 3 Module + Mehr; weitere Module nur in der Seitenleiste (Desktop) und unter „Mehr“ | Untere Leiste bleibt bei 5 Einträgen |
+| P9 | Pi: eigener Benutzer `hearth` für rootless Podman, Port **8091**, Daten `/opt/hearth/daten/hearth.db`, Konfiguration `/opt/hearth/hearth.env` (600) | Trennung von root/FHEM; 8090 hat lwz-dash |
+| P10 | Frontend wird auf dem PC gebaut, das Container-Image (`python:3.13-slim`, nur fastapi/uvicorn/tzdata) auf dem Pi | Ohne Podman/QEMU auf dem PC gibt es kein arm64-Image; Pi installiert nur fertige Wheels |
+| P11 | Speichergrenze 256 MB für den Container, nur wenn der Pi den cgroup-Speichercontroller an Benutzer delegiert | Schützt FHEM und lwz-dash; fällt sonst still weg |
+| P12 | Vor jedem Update sichert das Skript die Datenbank nach `/opt/hearth/sicherung/` (letzte 10), die letzten 3 Versionen bleiben für ein Zurück | Einfaches Zurück bis zum Backup-Konzept in Phase 5 |
+
 ## 8. Offene Fragen
 
 - [x] Variante A (FastAPI) oder B (PocketBase)? → **A, entschieden 2026-11-30**
@@ -211,8 +228,8 @@ haushalt_log         id, typ (aufgabe/pflanze), ref_id, person_id, zeitpunkt
 
 | Phase | Inhalt | Status |
 | --- | --- | --- |
-| 0 | Planung: Architektur, Stack, UI/UX, offene Fragen klären | **in Arbeit** |
-| 1 | Grundgerüst: Kern, Modul-Registry, Profile, Navigation, PWA, Werkstatt eingebunden, Deployment auf Pi | – |
+| 0 | Planung: Architektur, Stack, UI/UX, offene Fragen klären | erledigt |
+| 1 | Grundgerüst: Kern, Modul-Registry, Profile, Navigation, Werkstatt eingebunden, Deployment auf Pi (PWA erst mit HTTPS) | **Code fertig, Build + Pi offen** |
 | 2 | Modul Haushalt (Aufgaben + Pflanzen) – geringste Abhängigkeiten, schneller Nutzen | – |
 | 3 | Modul Gerichte | – |
 | 4 | Modul Kalender + Geburtstage (Google) | – |
@@ -241,6 +258,12 @@ haushalt_log         id, typ (aufgabe/pflanze), ref_id, person_id, zeitpunkt
 - **2026-11-30** – Klick-Entwurf von Jan freigegeben. Damit ist die UI für „Heute“ und „Haushalt“ die Vorlage für die Umsetzung.
 - **2026-11-30** – Werkstatt v1.1.0 erstellt (Repo `my_styleguides`, Commit `ee39784`, Tag `werkstatt-v1.1.0`, gepusht 2026-11-30). Neu: `ws-avatar`, `ws-app`/`ws-nav`, `ws-list`/`ws-list-item`, `ws-check`, `ws-agenda`/`ws-cal-dot`, `ws-tabs`/`ws-tab`, `ws-empty`, `ws-btn[aria-pressed]`, `ws-count`, Dichte per `data-density` (opt-in, v1.0-Seiten unverändert). Doku je Baustein in `werkstatt/docs/components/`, Beispiel `werkstatt/examples/app.html`. Klick-Entwurf auf die `ws-`-Klassen umgestellt (`entwurf.css` von ~16 auf ~7,5 KB), Darstellung auf Handy und Desktop geprüft, unverändert. Personenfarbe jetzt über `--avatar-color`. Live-Referenz-Artefakt von Werkstatt auf v1.1.0 nachgezogen (neue Gruppe „Apps“ mit 8 Bausteinen).
 
+- **2026-12-01** – Phase 1 Grundgerüst geschrieben (über Nacht, ohne Rückfragen; Annahmen P1–P12 in 7.1). Backend: FastAPI-Factory `hearth.app:create_app`, SQLite (WAL) mit Migrationen je Modul und Präfix-Prüfung, Modul-Registry über `module.json` (kaputte Module werden markiert, Rest läuft), Profile Jan/Julia, Module an/aus zur Laufzeit, Ereignis-Bus, `hearth.modul_api` als einzige Schnittstelle für Module, Auslieferung des SPA-Frontends. Frontend: SvelteKit 2 / Svelte 5 statisch, „Wer bist du?“, `ws-app`/`ws-nav`, Heute (Widgets der Module, sonst Hinweis), Mehr (Profil, Hell/Dunkel, Module an/aus, Version), Modulseiten `/<id>/…`. Deploy: `deploy/Containerfile`, `paket_bauen.sh`, `aufspielen.sh`, `pi/einrichten.sh`, `pi/aktualisieren.sh` (`podman generate systemd --new`). Doku: `README.md`, `INSTALLATION.md`, `modules/README.md`. **Getestet:** 15 Backend-Tests (Migrationen, Präfix-Regel, Registry, Fehler-Isolation, Einstellungen) grün mit Python 3.14; Shell-Skripte syntaktisch geprüft. **Nicht getestet:** 6 API-Tests (übersprungen) und der Frontend-Build, weil auf dem PC weder Node noch pip vorhanden sind und die Installation in dieser Sitzung nicht erlaubt war; Podman-Teil mangels Pi-Zugriff ebenfalls ungetestet.
+
 ## 11. Nächster Schritt
 
-Phase 1 starten: Grundgerüst (Kern, Modul-Registry, Profile Jan/Julia, Navigation mit `ws-app`/`ws-nav`, Werkstatt als Submodul auf `werkstatt-v1.1.0`, Podman-Deployment auf den Pi).
+1. **Jan:** PC vorbereiten (Node + Python-venv in WSL, siehe `INSTALLATION.md` Abschnitt 1), dann `backend/.venv/bin/python -m unittest discover -s tests -t .` (alle 21 Tests) und `cd frontend && npm install && npm run build`. Fehler aus dem ersten Build beheben, `package-lock.json` committen.
+2. Lokal ansehen (`INSTALLATION.md` Abschnitt 2, Variante B) und mit dem Entwurf vergleichen.
+3. Pi: `apt install uidmap slirp4netns`, dann `./deploy/aufspielen.sh`; auf Handy und Tablet „Zum Startbildschirm“.
+4. Annahmen P1–P12 bestätigen oder ändern; optional GitHub-Remote für `hearth` anlegen.
+5. Danach Phase 2: Modul Haushalt (Aufgaben + Pflanzen) nach dem freigegebenen Entwurf.
