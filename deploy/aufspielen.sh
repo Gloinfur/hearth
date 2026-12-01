@@ -21,7 +21,7 @@ done
 
 VERSION=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' backend/hearth/__init__.py)
 PAKET="dist/hearth-$VERSION.tar.gz"
-if [ "$BAUEN" = 1 ]; then ./deploy/paket_bauen.sh; fi
+if [ "$BAUEN" = 1 ]; then bash ./deploy/paket_bauen.sh; fi
 [ -f "$PAKET" ] || { echo "$PAKET fehlt. Erst ./deploy/paket_bauen.sh ausführen." >&2; exit 1; }
 
 echo "→ Paket kopieren nach $HOST"
