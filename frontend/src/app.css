@@ -73,6 +73,20 @@ h1, h2, h3, p { margin: 0; }
 .hn-inline { display: flex; align-items: center; gap: var(--space-2); color: var(--ink-muted); }
 .hn-zahl { width: 88px; text-align: right; }
 
+/* Mehrzeilige Eingabe im Werkstatt-Look (Werkstatt hat bisher kein Textfeld; Selektor schlägt die Dichte-Höhe) */
+textarea.ws-input.hn-textarea { height: auto; min-height: 96px; padding: var(--space-2) var(--space-3); resize: vertical; font-size: inherit; line-height: 20px; }
+@media (pointer: coarse) { textarea.ws-input.hn-textarea { font-size: 16px; line-height: 22px; } }
+
+/* Umschalter „Charlotte-Favorit“: gedrückt in Bernstein (highlight) statt Lila */
+.ws-btn.hn-fav[aria-pressed="true"] { background: var(--highlight-bg); color: var(--highlight-text); border-color: transparent; }
+
+/* ---------- Essensidee (Modul Essen: Seite und Heute) ---------- */
+.hn-idee { display: flex; flex-direction: column; gap: var(--space-2); }
+.hn-idee__name { align-self: flex-start; padding: 0; background: none; border: 0; color: var(--ink); font: 600 18px/26px var(--font-sans); text-align: left; cursor: pointer; }
+.hn-idee__name:hover { color: var(--accent-text); }
+.hn-idee__foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.hn-idee__foot .ws-btn { margin-left: auto; }
+
 /* ---------- Bottom Sheet / Dialog (Sheet.svelte) ---------- */
 .hn-sheet { width: 100%; max-width: 480px; margin: auto auto 0; padding: 0;
   border: 1px solid var(--border); border-radius: var(--radius-lg) var(--radius-lg) 0 0; background: var(--surface-3); color: var(--ink);

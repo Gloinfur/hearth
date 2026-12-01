@@ -6,7 +6,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Phase 2 (Haushalt) fertig als Hearth 0.2.0, lokal getestet; Aufspielen auf den Pi durch Jan steht aus. Auf dem Pi läuft noch 0.1.0 |
+| **Status** | Phase 3 (Gerichte) fertig als Hearth 0.3.0, lokal getestet; Aufspielen auf den Pi durch Jan steht aus. Auf dem Pi läuft 0.2.0 (Haushalt) |
 | **Ordner** | `D:\99_claude-workspace\projects\hearth` (eigenes Git-Repo, lokal, ohne Remote) |
 | **Design System** | Werkstatt als Submodul `vendor/styleguides`, Tag `werkstatt-v1.1.0` |
 | **Zuletzt aktualisiert** | 2026-12-01 |
@@ -167,15 +167,17 @@ Kein Passwort-Login innerhalb der Familie: Profilauswahl („Wer bist du?“) �
 
 ```
 kern_personen        id, name, kuerzel, farbe, rolle   -- Jan, Julia; Charlotte nur als Bezug für Favoriten
-gerichte_gericht     id, name, beschreibung, rezept_text, dauer_min, tags, charlotte_favorit, zuletzt_gekocht
-gerichte_zutat       id, gericht_id, name, menge, einheit
-gerichte_bewertung   gericht_id, person_id, mag_es (ja/nein/geht so)
+essen_gericht        id, name, beschreibung, dauer_min, vegetarisch, charlotte_favorit, rezept, zuletzt_gekocht, angelegt, geloescht
+essen_zutat          id, gericht_id, position, menge („200 g“), name
+essen_bewertung      gericht_id, person, wertung (ja/geht/nein), geaendert
+essen_gekocht        id, gericht_id, person, datum, zeitpunkt, vorher
 haushalt_aufgabe     id, name, raum, intervall_tage, zustaendig (Pflicht), hinweis, zuletzt, angelegt, geloescht
 haushalt_pflanze     id, name, standort, intervall_tage, hinweis, zuletzt, angelegt, geloescht
 haushalt_log         id, typ (aufgabe/pflanze), ref_id, person, datum, zeitpunkt, vorher
 ```
 
 Haushalt umgesetzt in Phase 2 (`modules/haushalt/backend/migrations/001_haushalt.sql`); Fälligkeit wird nicht gespeichert, sondern berechnet (siehe 7.2).
+Gerichte umgesetzt in Phase 3 (`modules/essen/backend/migrations/001_essen.sql`); Präfix `essen_`, weil das Modul seit Phase 1 die id `essen` hat; „schnell“ wird aus der Dauer berechnet, statt freier Tags gibt es `vegetarisch` (siehe 7.3).
 
 ---
 
@@ -228,6 +230,21 @@ Haushalt umgesetzt in Phase 2 (`modules/haushalt/backend/migrations/001_haushalt
 | H9 | Die Kennzahlen-Leiste aus dem Entwurf (Überfällig, Heute fällig, Termine) kommt erst in Phase 5, weil „Termine“ das Kalendermodul braucht. „Heute“ zeigt jetzt die Kacheln „Haushalt fällig“ und „Pflanzen gießen“ | Modulgrenzen: Kennzahlen über mehrere Module gehören zur Heute-Seite |
 | H10 | `Sheet` (Bottom Sheet) und `toast()` liegen im Kern (`$kern`), damit Gerichte und andere Module sie mitbenutzen | Hearth-eigene Bausteine laut Abschnitt 5 |
 
+### 7.3 Annahmen aus Phase 3 (2026-12-01, von Claude ohne Rückfrage getroffen, bitte bestätigen oder ändern)
+
+| Nr. | Annahme | Warum |
+| --- | --- | --- |
+| G1 | Das Modul behält die id `essen` (Navigation „Essen“), Tabellen heißen `essen_…` statt `gerichte_…` wie in der Skizze | Die id steht seit Phase 1 auf dem Pi (Einstellung an/aus); Präfix muss zur id passen |
+| G2 | Pflicht ist nur der Name. Kurzbeschreibung, Dauer, Zutaten und Rezept sind optional | „optional mit Zutatenliste und Rezept“ |
+| G3 | Filter sind feste Merkmale statt freier Tags: **Charlotte-Favorit** (Schalter), **vegetarisch** (Schalter), **schnell** = Dauer bis 30 Minuten (berechnet). Dazu eine Suche über Name, Beschreibung und Zutaten. Filter merkt sich das Gerät nicht | Weniger Pflegeaufwand, Filter funktionieren ohne Tippfehler |
+| G4 | Zutaten werden als Text eingegeben, eine pro Zeile. Eine führende Menge mit Einheit („200 g“, „2 Zehen“, „½ Bund“) wird erkannt und getrennt gespeichert | Schnell auf dem Handy; Menge und Name getrennt helfen einer späteren Einkaufsliste |
+| G5 | Bewertung: Jan und Julia bewerten **jeweils nur für sich** mit „Mag ich“, „Geht so“ oder „Mag ich nicht“ (nochmal tippen = keine Bewertung). Charlotte bewertet nicht, für sie gibt es den Charlotte-Favorit, den jeder setzen darf | Charlotte nutzt die App nicht; eigene Meinung soll niemand für den anderen eintragen |
+| G6 | „Zuletzt gekocht“ setzt der Knopf **„Heute gekocht“** im Gericht (mit Rückgängig, zurücknehmen nur am selben Tag, einmal pro Tag), mit Verlauf „wer hat wann“. Ein anderes Datum lässt sich nicht nachtragen | Wie Abhaken im Haushalt (H2) |
+| G7 | „Was kochen wir?“ wählt gewichtet zufällig aus den gerade gefilterten Gerichten: Charlotte-Favorit ×2, je „Mag ich“ ×1,5, je „Mag ich nicht“ ×0,4, in den letzten 7 Tagen gekocht ×0,1, in den letzten 14 Tagen ×0,5. Heute Gekochtes und der letzte Vorschlag kommen nur, wenn nichts anderes übrig ist | Favoriten öfter, Abwechslung trotzdem; nichts wird ganz ausgeschlossen |
+| G8 | Widget „Essensidee“ auf „Heute“ (wie im Entwurf, unter den Haushalt-Kacheln). Wurde heute schon etwas gekocht, steht dort „Heute gekocht: …“; „Andere Idee“ würfelt trotzdem neu | Essensidee war im freigegebenen Entwurf vorgesehen |
+| G9 | Gerichtsnamen sind eindeutig (Groß-/Kleinschreibung egal); Löschen wie im Haushalt: verschwindet, bleibt mit Zeitstempel in der Datenbank. Start ohne Beispielgerichte | Keine Doppelten in der Sammlung; eure Gerichte kennt nur ihr |
+| G10 | Neu im Kern: Icons (Blatt, Lupe, Daumen hoch/runter, Flamme, Minus), `hn-textarea` (Werkstatt hat kein mehrzeiliges Feld), `hn-fav` (gedrückter Schalter in Bernstein) und `hn-idee` in `app.css` | Für Werkstatt v1.1.1 vormerken: Textfeld mehrzeilig, Umschalter in highlight |
+
 ## 8. Offene Fragen
 
 - [x] Variante A (FastAPI) oder B (PocketBase)? → **A, entschieden 2026-11-30**
@@ -247,8 +264,8 @@ Haushalt umgesetzt in Phase 2 (`modules/haushalt/backend/migrations/001_haushalt
 | --- | --- | --- |
 | 0 | Planung: Architektur, Stack, UI/UX, offene Fragen klären | erledigt |
 | 1 | Grundgerüst: Kern, Modul-Registry, Profile, Navigation, Werkstatt eingebunden, Deployment auf Pi (PWA erst mit HTTPS) | erledigt (2026-12-01) |
-| 2 | Modul Haushalt (Aufgaben + Pflanzen) – geringste Abhängigkeiten, schneller Nutzen | fertig (2026-12-01), Aufspielen offen |
-| 3 | Modul Gerichte | – |
+| 2 | Modul Haushalt (Aufgaben + Pflanzen) – geringste Abhängigkeiten, schneller Nutzen | erledigt (2026-12-01), läuft auf dem Pi |
+| 3 | Modul Gerichte | fertig (2026-12-01), Aufspielen offen |
 | 4 | Modul Kalender + Geburtstage (Google) | – |
 | 5 | „Heute“-Seite mit Widgets, Feinschliff, Backup | – |
 | 6+ | Erweiterungen (Einkaufsliste, Essensplan, Benachrichtigungen …) | – |
@@ -281,10 +298,14 @@ Haushalt umgesetzt in Phase 2 (`modules/haushalt/backend/migrations/001_haushalt
 
 - **2026-12-01** – Phase 2 Modul Haushalt umgesetzt (Annahmen H1–H10 in 7.2), Version **0.2.0**. Backend `modules/haushalt/backend/`: Migration `001_haushalt.sql`, Routen für `aufgaben` und `pflanzen` (Liste, anlegen, ändern, löschen, abhaken, zurücknehmen, Verlauf), Zuständig nur Jan/Julia, Ereignis `haushalt.erledigt`. Frontend `modules/haushalt/frontend/`: Seite mit Tabs Aufgaben/Pflanzen, gruppiert nach Raum/Standort, Status rot/blau/grün mit Icon und Text, Abhaken mit Rückgängig, Details mit Verlauf, Hinzufügen/Bearbeiten/Löschen, „Nur meine“; Widget für „Heute“ (Haushalt fällig, Pflanzen gießen). Kern: `Sheet` und `toast()` neu in `$kern`; Korrektur für 1-px-Überlauf der Werkstatt-Tabs in `app.css` (für Werkstatt v1.1.1 vormerken). **Getestet:** 31 Backend-Tests grün (10 neu für Haushalt), Frontend-Build ok, im Browser lokal geprüft (Handy und Desktop: Abhaken, Rückgängig, Details, Bearbeiten, Anlegen, überfällig rot; keine Konsolenfehler). **Nicht getestet:** auf dem Pi (kein Zugriff).
 
+- **2026-12-01** – Jan hat Hearth **0.2.0 auf den Pi aufgespielt** (Haushalt läuft dort). Projektstand nachgezogen.
+
+- **2026-12-01** – Phase 3 Modul Gerichte umgesetzt (Annahmen G1–G10 in 7.3), Version **0.3.0**, Modul `essen` 1.0.0 (`stand: bereit`, Widget an). Backend `modules/essen/backend/`: Migration `001_essen.sql` (Gericht, Zutat, Bewertung, Kochverlauf), Routen für Gerichte (Liste, anlegen, ändern, löschen), Charlotte-Favorit, eigene Bewertung, „heute gekocht“ mit Zurücknehmen und Verlauf, Gewicht für den Zufallsvorschlag, Ereignis `essen.gekocht`, Zutatenzeilen werden in Menge und Name zerlegt. Frontend `modules/essen/frontend/`: Seite mit Suche, Filtern (Charlotte-Favorit, Schnell, Vegetarisch), „Was kochen wir?“-Karte, Liste mit Merkmalen, „zuletzt gekocht“ und Bewertungen von Jan/Julia; Details mit Bewertung, Zutaten, Rezept, Verlauf; Anlegen/Bearbeiten/Löschen; Widget „Essensidee“ für Heute. **Getestet:** 46 Backend-Tests grün (15 neu für Essen), Frontend-Build ohne Warnungen, im Browser lokal geprüft (Desktop und Handy, dunkel und hell: Filter, Suche über Zutaten, Würfeln, Details, Bewerten, Heute gekocht mit Verlauf, Anlegen mit Zutaten, Widget mit „Andere Idee“; keine Konsolenfehler). **Nicht getestet:** auf dem Pi (kein Zugriff).
+
 ## 11. Nächster Schritt
 
-1. **Jan:** Hearth 0.2.0 aufspielen: in WSL `cd /mnt/d/99_claude-workspace/projects/hearth && ./deploy/aufspielen.sh` (baut, testet, sichert die Datenbank, startet neu). Danach unter „Haushalt“ die eigenen Aufgaben und Pflanzen anlegen.
-2. **Jan:** Annahmen H1–H10 (7.2) und P1–P12 (7.1) bestätigen oder ändern.
-3. **Jan:** Auf Handys und Tablet „Zum Startbildschirm hinzufügen“; nach ein paar Tagen Speicher auf dem Pi ansehen (`free -h`, `podman stats --no-stream` als `hearth`).
-4. **Werkstatt v1.1.1:** Tab-Markierung `bottom: 0` statt `-1px` (Korrektur steht bisher nur in Hearths `app.css`).
-5. **Phase 3: Modul Gerichte** (Sammlung, Charlotte-Favorit, Zutaten/Rezept, „Was kochen wir?“).
+1. **Jan:** Hearth 0.3.0 aufspielen: in WSL `cd /mnt/d/99_claude-workspace/projects/hearth && ./deploy/aufspielen.sh` (baut, testet, sichert die Datenbank, startet neu). Danach unter „Essen“ die Gerichte anlegen, die allen schmecken, und Charlottes Favoriten markieren.
+2. **Jan:** Annahmen G1–G10 (7.3), H1–H10 (7.2) und P1–P12 (7.1) bestätigen oder ändern.
+3. **Jan:** Nach ein paar Tagen Speicher auf dem Pi ansehen (`free -h`, `podman stats --no-stream` als `hearth`).
+4. **Werkstatt v1.1.1:** Tab-Markierung `bottom: 0` statt `-1px`; mehrzeiliges Textfeld (`hn-textarea`) und Umschalter in Bernstein (`hn-fav`) übernehmen (stehen bisher nur in Hearths `app.css`).
+5. **Phase 4: Modul Kalender + Geburtstage** (iCal-Adressen nur in `/opt/hearth/hearth.env` auf dem Pi).
