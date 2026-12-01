@@ -1,0 +1,18 @@
+# Daten und Geheimnisse
+daten/
+*.db
+*.db-wal
+*.db-shm
+*.env
+!deploy/hearth.env.beispiel
+
+# Build
+dist/
+frontend/build/
+frontend/.svelte-kit/
+node_modules/
+
+# Python
+__pycache__/
+*.pyc
+.venv/

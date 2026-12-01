@@ -1,0 +1,12 @@
+{
+  "id": "essen",
+  "name": "Essen",
+  "icon": "essen",
+  "position": 30,
+  "version": "0.0.0",
+  "aktiv": true,
+  "stand": "geplant",
+  "phase": 3,
+  "widget": false,
+  "beschreibung": "Gerichte, die allen schmecken, mit Charlotte-Favoriten, Zutaten und Zufallsvorschlag. Kommt in Phase 3."
+}

@@ -1,0 +1,246 @@
+# Hearth (Familienplaner) – Projektstand
+
+> **Einstieg für jede neue Sitzung:** Diese Datei zuerst lesen. Sie ist die einzige Quelle der Wahrheit
+> für Entscheidungen, offene Fragen und den nächsten Schritt. Am Ende jeder Sitzung aktualisieren
+> (Abschnitt „Verlauf“ + „Nächster Schritt“).
+
+| | |
+| --- | --- |
+| **Status** | Phase 0 – Planung (Architektur, Stack, UI/UX) |
+| **Ordner** | `D:\99_claude-workspace\projects\hearth` |
+| **Design System** | Werkstatt (`projects/my_styleguides/werkstatt`, Tag `werkstatt-v1.1.0`) |
+| **Zuletzt aktualisiert** | 2026-11-30 |
+
+---
+
+## 1. Ziel
+
+Eine Planungs-App für die Familie, nutzbar auf Android-Handys, Desktop-PC, Laptop und Tablet.
+
+**Funktionen (Version 1):**
+
+1. **Kalender** – Anbindung an den Google-Kalender der Familie (Termine anzeigen, ggf. anlegen)
+2. **Geburtstage** – anstehende Geburtstage (stehen im Google-Kalender)
+3. **Gerichte** – Sammlung von Gerichten, die allen schmecken, v. a. Charlotte; optional mit Zutatenliste und Rezept
+4. **Haushalt** – wiederkehrende Aufgaben:
+   - Pflanzen gießen (welche Pflanze, wo, wie oft)
+   - Hauptbad reinigen, Gäste-WC reinigen
+   - Wischen
+   - (weitere jederzeit ergänzbar)
+
+**Nicht-funktionale Anforderungen:**
+
+- Läuft auf allen Geräten aus **einer** Codebasis
+- **Modular:** neue Funktionen hinzufügen, ohne bestehende anzufassen oder zu gefährden
+- Gestaltung nach **Werkstatt**
+
+---
+
+## 2. Architektur – Vorschlag (noch nicht entschieden)
+
+### 2.1 App-Form: Progressive Web App (PWA), selbst gehostet
+
+| Option | Pro | Contra |
+| --- | --- | --- |
+| **PWA (empfohlen)** | Eine Codebasis für alle Geräte; auf Android/Tablet/Desktop „installierbar“ (Icon, Vollbild); kein App-Store; Werkstatt-CSS direkt nutzbar | Push-Benachrichtigungen etwas aufwendiger; braucht HTTPS |
+| Native / Flutter | Beste Handy-Integration | Zweite Welt neben dem Web, Werkstatt müsste nachgebaut werden, Overkill für Familien-App |
+| Cloud-Baukasten (Firebase/Supabase) | Kein eigener Server | Familiendaten bei Drittanbieter, Abhängigkeit, Werkstatt trotzdem selbst einbauen |
+
+### 2.2 Betrieb
+
+```
+ Handy / Tablet / PC / Laptop  (Browser bzw. installierte PWA)
+              │  HTTPS
+              ▼
+   Tailscale (Zugriff von unterwegs, HTTPS-Zertifikat via MagicDNS)
+              │
+              ▼
+   Raspberry Pi (192.168.178.28) – neben FHEM + lwz-dash
+   ┌──────────────────────────────────────────────┐
+   │  hearth.service (Port z. B. 8091)            │
+   │  ├─ Kern: Profile, Navigation, „Heute“, Module-Registry │
+   │  ├─ Modul kalender   ──▶ Google Calendar API │
+   │  ├─ Modul gerichte                           │
+   │  ├─ Modul haushalt                           │
+   │  └─ SQLite  /opt/hearth/data.db              │
+   └──────────────────────────────────────────────┘
+              │ nächtlich
+              ▼
+        Backup (NAS / anderer Rechner)
+```
+
+- **Warum Pi:** läuft schon 24/7, Muster ist durch lwz-dash bekannt (systemd + SQLite).
+- **Warum Tailscale:** Zugriff von unterwegs ohne Portfreigabe im Router; liefert gültiges HTTPS, das PWAs brauchen.
+- **Gebaut wird auf dem PC**, der Pi liefert nur fertige statische Dateien + API aus (schont den Pi).
+
+### 2.3 Modularität – der Kern der Architektur
+
+Jede Funktion ist ein **Modul** mit festem Vertrag. Der Kern kennt Module nur über diesen Vertrag.
+
+```
+modules/
+  haushalt/
+    module.json        # id, Name, Icon, Position in der Navigation, Version, aktiv ja/nein
+    backend/           # API-Router unter /api/haushalt/…, eigene DB-Migrationen
+    frontend/          # eigene Seiten + optional ein Widget für die „Heute“-Seite
+```
+
+**Regeln:**
+
+1. Ein Modul besitzt **eigene Tabellen** (Präfix `haushalt_…`) und eigene Migrationen. Es greift nie direkt auf Tabellen anderer Module zu.
+2. Module sprechen nur über den **Kern** miteinander (z. B. „Profil von Person X“, „Ereignis: Aufgabe erledigt“).
+3. Der Kern liest beim Start alle `module.json`, hängt API-Router und Navigationseinträge ein. Ein neues Modul = neuer Ordner, kein Eingriff in bestehende.
+4. Jedes Modul lässt sich per Schalter **deaktivieren**, ohne dass die App bricht.
+5. Die Startseite „Heute“ setzt sich aus **Widgets** der Module zusammen.
+
+Kandidaten für spätere Module: Einkaufsliste (aus Zutaten der Gerichte), Wochen-Essensplan, Müllabfuhr-Termine, Wärmepumpen-Kachel aus lwz-dash, Charlotte-Ansicht.
+
+---
+
+## 3. Tech-Stack – Vorschlag (noch nicht entschieden)
+
+### Variante A – empfohlen: FastAPI + SvelteKit
+
+| Schicht | Wahl | Begründung |
+| --- | --- | --- |
+| Backend | **Python 3 + FastAPI** | Wie lwz-dash Python; Router pro Modul passt 1:1 zum Modulvertrag; automatische API-Doku |
+| Datenbank | **SQLite** (+ Migrationen je Modul, z. B. Alembic oder einfache SQL-Dateien) | Reicht für eine Familie locker; eine Datei = einfaches Backup |
+| Frontend | **SvelteKit** (statischer Build) | Kleine, schnelle Bundles (gut für Handys); Routen pro Modul; wenig Boilerplate |
+| PWA | **vite-plugin-pwa** | Manifest, Service Worker, Offline-Cache |
+| Styling | **Werkstatt** als Git-Submodul (`vendor/styleguides`), eigene Komponenten mit `ws-`-Klassen | Vorgabe |
+| Kalender | **Google Calendar API** über das Backend | Zugangsdaten bleiben auf dem Server, nicht im Browser |
+| Betrieb | **Podman rootless** (4.3.1), systemd-User-Dienst per `podman generate systemd --new` | entschieden 2026-11-30; kein Daemon, kaum Mehrverbrauch auf 1 GB; Quadlet erst ab Podman 4.4 |
+
+### Variante B – Alternative: PocketBase + SvelteKit
+
+PocketBase = ein einzelnes Programm mit SQLite, Login, Admin-Oberfläche und Live-Synchronisation zwischen Geräten.
+**Pro:** sehr wenig eigener Backend-Code; Admin-Oberfläche zum Pflegen von Rezepten/Pflanzen gratis; Änderungen erscheinen sofort auf allen Geräten.
+**Contra:** Modulgrenzen weniger streng; Google-Anbindung als JS-Hook in PocketBase oder kleiner Zusatzdienst; neue Technik statt Python.
+
+---
+
+## 4. Google-Kalender – Anbindung (zu prüfen)
+
+| Weg | Lesen | Schreiben | Aufwand | Anmerkung |
+| --- | --- | --- | --- | --- |
+| Geheime iCal-Adresse | ✔ | ✘ | sehr gering | Nur lesend; reicht für Anzeige |
+| Dienstkonto (Service Account), Familienkalender für dessen E-Mail freigeben | ✔ | ✔ | mittel | Kein Login-Dialog nötig |
+| OAuth mit eigenem Google-Konto (Refresh-Token auf dem Server) | ✔ | ✔ | mittel | Nötig für Kalender, die sich nicht freigeben lassen |
+
+**Geklärt 2026-11-30:** Familien- und Geburtstagskalender haben beide eine private iCal-Adresse → Anbindung in V1 nur per iCal, kein OAuth, kein Dienstkonto. Die Adressen sind geheim: sie kommen **nicht** in Dateien im Workspace, sondern direkt in die Konfiguration auf dem Pi.
+
+---
+
+## 5. UI/UX – Konzept
+
+### Leitidee
+„Was steht heute an?“ in **einem Blick**, abhaken mit **einem Tipp**.
+
+### Navigation
+- **Handy:** untere Leiste mit 4–5 Einträgen: **Heute · Kalender · Essen · Haushalt · Mehr**
+- **Tablet/Desktop:** Seitenleiste links, Inhalt breiter (z. B. Kalender + Aufgaben nebeneinander)
+- **Tablet als Wandanzeige (optional):** Kiosk-Modus der „Heute“-Seite, große Schrift, automatische Aktualisierung
+
+### Seiten
+| Seite | Inhalt |
+| --- | --- |
+| **Heute** | Termine heute/morgen · fällige Haushaltsaufgaben (überfällig zuerst) · Pflanzen, die Wasser brauchen · nächste Geburtstage (14 Tage) · Essensidee |
+| **Kalender** | Agenda-Liste (Handy), Wochenansicht (Tablet/Desktop) |
+| **Essen** | Kartenliste der Gerichte, Filter (Charlotte-Favorit, schnell, vegetarisch …), Detail mit Zutaten + Rezept, „Was kochen wir?“-Zufallsvorschlag |
+| **Haushalt** | Aufgaben gruppiert nach Raum; Pflanzen mit Standort, Gieß-Intervall, „zuletzt gegossen“; Abhaken setzt den nächsten Termin automatisch |
+| **Mehr** | Profile, Einstellungen, Module an/aus, Theme |
+
+### Werkstatt-Anwendung
+- **Lila (`accent`):** Aktionen – Abhaken, Hinzufügen, aktive Navigation
+- **Bernstein (`highlight`):** sparsam für „angepinnt“ → passt für **Charlotte-Favorit** bei Gerichten und „Geburtstag bald“
+- **Status dreifach** (Farbe + Icon + Text): „überfällig“, „heute fällig“, „erledigt“
+- **Dark-first**, Hell-Theme für tagsüber/Wandtablet
+- **Abweichung prüfen:** Werkstatt ist für dichte Dashboards gebaut; für Touch braucht es größere Trefferflächen (min. 44 px) → ggf. Dichte-Variante „komfortabel“
+- **Komponenten aus dem Entwurf** sind seit `werkstatt-v1.1.0` in Werkstatt: Avatar, App-Rahmen mit unterer Navigation/Seitenleiste, Liste und Listeneintrag, Abhak-Feld, Agenda-Eintrag, Tabs, Leerzustand, Umschalt-Button, Dichte „komfortabel“ (`data-density="auto"`). Hearth-eigen (`hn-`) bleiben: Profilauswahl, Segment-Auswahl, Bottom Sheet, Toast, Kennzahlen-Leiste, Essensidee.
+
+### Profile
+Kein Passwort-Login innerhalb der Familie: Profilauswahl („Wer bist du?“) – Schutz nach außen übernimmt Tailscale. Profile werden für „erledigt von“ und Vorlieben genutzt.
+
+---
+
+## 6. Datenmodell – erste Skizze
+
+```
+kern_personen        id, name, kuerzel, farbe, rolle   -- Jan, Julia; Charlotte nur als Bezug für Favoriten
+gerichte_gericht     id, name, beschreibung, rezept_text, dauer_min, tags, charlotte_favorit, zuletzt_gekocht
+gerichte_zutat       id, gericht_id, name, menge, einheit
+gerichte_bewertung   gericht_id, person_id, mag_es (ja/nein/geht so)
+haushalt_aufgabe     id, name, raum, intervall_tage, zuletzt_erledigt, zustaendig_person_id (Pflicht)
+haushalt_pflanze     id, name, standort, intervall_tage, hinweis, zuletzt_gegossen
+haushalt_log         id, typ (aufgabe/pflanze), ref_id, person_id, zeitpunkt
+```
+
+---
+
+## 7. Entscheidungen
+
+| Datum | Entscheidung | Begründung |
+| --- | --- | --- |
+| 2026-11-30 | Stack Variante A: Backend Python + FastAPI (Frontend SvelteKit, SQLite) | Router und Tabellen je Modul erzwingen die Modulgrenzen; Python wie lwz-dash; Google-Anbindung im Backend einfach |
+| 2026-11-30 | Version 1 nur im Heimnetz, kein Tailscale | Zugriff von unterwegs vorerst nicht nötig; später Fritzbox-VPN oder Tailscale |
+| 2026-11-30 | Kalender in V1 nur anzeigen, keine Termine anlegen | Reicht für den Zweck; einfachste Anbindung (iCal, ggf. OAuth nur lesend) |
+| 2026-11-30 | Nutzer: Gloin und Frau, Charlotte nicht | Charlotte zu jung |
+| 2026-11-30 | Profile heißen **Jan** und **Julia** (Kürzel Ja/Ju, Farben Türkis/Rosé) | Von Jan festgelegt |
+| 2026-11-30 | Jede Haushaltsaufgabe gehört genau einer Person (Jan oder Julia); Pflanzen gehören allen; erledigen darf jeder | Von Jan festgelegt |
+| 2026-11-30 | Klick-Entwurf: Statusfarben (überfällig rot, heute fällig blau, erledigt grün) und Haushaltsansicht (Tabs Aufgaben/Pflanzen, Gruppierung nach Raum/Standort) bestätigt | Von Jan bestätigt |
+| 2026-11-30 | Klick-Entwurf `hearth/entwurf/` (Heute + Haushalt) **freigegeben**, inkl. Annahmen A3–A10 wie im Entwurf unter „Mehr“ beschrieben | Von Jan freigegeben |
+| 2026-11-30 | Kalender: Familienkalender + Geburtstage, beide über private iCal-Adressen (kein OAuth) | Nur Anzeige nötig; beide Adressen vorhanden; Adressen nur in der Pi-Konfiguration |
+| 2026-11-30 | Betrieb mit Podman rootless, Dienst per `podman generate systemd --new` (Pi hat 4.3.1, kein Quadlet) | Container ohne Daemon; RAM-Mehrbedarf nur wenige MB |
+| 2026-11-30 | Projektname „Hearth“ | Gewählt von Gloin |
+| 2026-11-30 | V1 ohne HTTPS: HTTP im Heimnetz + Startbildschirm-Verknüpfung (zuvor kurz eigene CA erwogen, verworfen) | Weniger Einrichtungsaufwand; mkcert bleibt spätere Option |
+
+## 8. Offene Fragen
+
+- [x] Variante A (FastAPI) oder B (PocketBase)? → **A, entschieden 2026-11-30**
+- [x] Hosting auf dem Pi 192.168.178.28 (welches Modell / wie viel RAM?) → **Raspberry Pi 3, 1 GB RAM, Kernel 6.12.62+rpt-rpi-v8 (64-Bit).** Reicht für FastAPI (1 uvicorn-Worker) + SQLite neben FHEM und lwz-dash. Geprüft 2026-11-30: `free -h` → 906 MiB gesamt, **566 MiB verfügbar**, Swap 152 von 511 MiB belegt; `dpkg --print-architecture` → **arm64** (fertige Python-Pakete verfügbar).
+- [x] Zugriff von unterwegs nötig? → **Nein, Version 1 nur im Heimnetz, kein Tailscale.** Später als Option: Fritzbox-VPN oder Tailscale.
+- [x] HTTPS im Heimnetz? → **Nein, V1 per HTTP** mit Startbildschirm-Verknüpfung (öffnet im Browser, keine PWA-Installation, kein Offline-Cache). Später nachrüstbar: eigene CA per mkcert (Stammzertifikat auf allen Geräten) oder zusammen mit Fernzugriff.
+- [x] Kalender: nur lesen oder auch Termine anlegen? → **Nur anzeigen (V1).** Damit reicht die geheime iCal-Adresse je Kalender; für den Geburtstagskalender ggf. OAuth nur mit Lese-Recht.
+- [x] Welche Google-Kalender (Familie, persönliche, Geburtstage)? → **Familienkalender und Geburtstage.**
+- [x] Wer nutzt die App (Profile)? → **Jan und Julia (2 Profile).** Charlotte ist zu jung, keine eigene Ansicht; sie bleibt als Person für „Charlotte-Favorit“ bei Gerichten.
+- [ ] Erinnerungen/Push-Benachrichtigungen schon in Version 1? → Ohne HTTPS technisch nicht möglich, daher faktisch erst mit HTTPS.
+- [x] Betrieb per systemd oder Docker Compose? → **Podman (rootless) als systemd-User-Dienst.** Pi hat Podman **4.3.1** (geprüft 2026-11-30) → keine Quadlets; Dienst per `podman generate systemd --new` erzeugen. Bei späterem Umstieg auf Podman ≥ 4.4 (z. B. Raspberry Pi OS Trixie) auf Quadlet wechseln.
+- [x] Projektname „familienplaner“ ok? → **Neuer Name: „Hearth“** (entschieden 2026-11-30). Ordner umbenannt in `projects\hearth`, Dienst `hearth.service`, Daten `/opt/hearth/`.
+
+## 9. Roadmap (Entwurf)
+
+| Phase | Inhalt | Status |
+| --- | --- | --- |
+| 0 | Planung: Architektur, Stack, UI/UX, offene Fragen klären | **in Arbeit** |
+| 1 | Grundgerüst: Kern, Modul-Registry, Profile, Navigation, PWA, Werkstatt eingebunden, Deployment auf Pi | – |
+| 2 | Modul Haushalt (Aufgaben + Pflanzen) – geringste Abhängigkeiten, schneller Nutzen | – |
+| 3 | Modul Gerichte | – |
+| 4 | Modul Kalender + Geburtstage (Google) | – |
+| 5 | „Heute“-Seite mit Widgets, Feinschliff, Backup | – |
+| 6+ | Erweiterungen (Einkaufsliste, Essensplan, Benachrichtigungen …) | – |
+
+---
+
+## 10. Verlauf
+
+- **2026-11-30** – Projekt angelegt. Anforderungen erfasst, Architektur (PWA auf dem Pi, Modulvertrag), zwei Stack-Varianten, Kalender-Optionen, UI/UX-Konzept und Datenmodell-Skizze entworfen. Noch nichts entschieden.
+- **2026-11-30** – Architektur besprochen: PWA, FastAPI + SvelteKit + SQLite auf dem Pi, Sync per Neuladen (kein Echtzeit), offline nur lesen in V1, Google-Termine im Backend zwischenspeichern, Login nur per Profilauswahl hinter Tailscale, Betrieb per systemd empfohlen. **Entschieden: FastAPI (Variante A).** Hinweis: aktueller Werkstatt-Tag ist `werkstatt-v1.0.1`.
+- **2026-11-30** – Pi-Daten erfasst: Raspberry Pi 3, 1 GB RAM, 64-Bit-Kernel. Bewertung: passt, wenn nur ausgeliefert und nicht auf dem Pi gebaut wird, ein Worker, kein Docker, SQLite im WAL-Modus.
+- **2026-11-30** – Pi geprüft: 566 MiB verfügbar, arm64. Familienplaner (~50–80 MB) passt. Swap ist mit 152 MiB schon etwas belegt → nach Inbetriebnahme Speicher beobachten.
+- **2026-11-30** – Entschieden: V1 nur im Heimnetz, kein Tailscale. Folge: Schutz nach außen übernimmt das Heimnetz (Gäste-WLAN getrennt halten); HTTPS-Frage für die PWA neu offen.
+- **2026-11-30** – Entschieden: Kalender in V1 nur anzeigen. Anbindung per geheimer iCal-Adresse; Geburtstagskalender noch prüfen.
+- **2026-11-30** – Entschieden: Nutzer Gloin + Frau (Charlotte nicht). HTTPS im Heimnetz per eigener CA (mkcert). Hinweis: Android zeigt nach CA-Installation „Netzwerk wird möglicherweise überwacht“, ist harmlos.
+- **2026-11-30** – HTTPS-Entscheidung geändert: V1 ohne HTTPS (HTTP + Verknüpfung), mkcert später. Kalender: Familie + Geburtstage. Folge: keine installierbare PWA, kein Offline, kein Push in V1; Frontend so bauen, dass PWA später nur eingeschaltet wird.
+- **2026-11-30** – Entschieden: Podman rootless mit Quadlet. RAM: kein Daemon, nur conmon (~1–2 MB) + Netzwerk-Helfer; App weiter ~50–80 MB. Image (python-slim, arm64) ~150 MB auf der SD-Karte. Für rootless-Dienst nach Neustart: `loginctl enable-linger <user>`.
+- **2026-11-30** – Projektname „Hearth“ entschieden. Damit sind alle Architekturfragen aus Abschnitt 8 bis auf Push (erst mit HTTPS) geklärt.
+- **2026-11-30** – Pi hat Podman 4.3.1 → Dienst per `podman generate systemd --new` statt Quadlet.
+- **2026-11-30** – Ordner umbenannt: `projects\familienplaner` → `projects\hearth`; geplante Namen auf `hearth.service` und `/opt/hearth/` umgestellt.
+- **2026-11-30** – Geburtstagskalender hat private iCal-Adresse → beide Kalender per iCal, kein OAuth. Adressen nur auf dem Pi.
+- **2026-11-30** – Klick-Entwurf erstellt: `hearth/entwurf/index.html` (direkt im Browser öffnen, bindet Werkstatt unverändert per relativem Pfad ein; Ergänzungen in `entwurf.css` mit Präfix `hn-`). Enthält „Wer bist du?“, „Heute“ (Kennzahlen, Haushalt fällig, Pflanzen, Termine heute/morgen, Geburtstage 14 Tage, Essensidee), „Haushalt“ (Tabs Aufgaben/Pflanzen, nach Raum gruppiert, Abhaken mit Rückgängig, Details mit Verlauf, Hinzufügen, „Nur meine“), Desktop-Seitenleiste, Hell/Dunkel. Kalender/Essen nur Platzhalter. 10 Annahmen (A1–A10) stehen im Entwurf unter „Mehr“. Werkstatt-Kandidaten für v1.1.0 in `entwurf.css` mit [W1.1] markiert: Avatar, untere Navigation, Listeneintrag, Abhak-Feld, Agenda-Eintrag, Tabs, Leerzustand.
+- **2026-11-30** – Rückmeldung zum Entwurf eingearbeitet: Namen Jan und Julia statt Gloin/Frau, jede Aufgabe gehört Jan oder Julia (Option „Alle“ entfernt), Farben und Haushaltsansicht bestätigt.
+- **2026-11-30** – Klick-Entwurf von Jan freigegeben. Damit ist die UI für „Heute“ und „Haushalt“ die Vorlage für die Umsetzung.
+- **2026-11-30** – Werkstatt v1.1.0 erstellt (Repo `my_styleguides`, Commit `ee39784`, Tag `werkstatt-v1.1.0`, gepusht 2026-11-30). Neu: `ws-avatar`, `ws-app`/`ws-nav`, `ws-list`/`ws-list-item`, `ws-check`, `ws-agenda`/`ws-cal-dot`, `ws-tabs`/`ws-tab`, `ws-empty`, `ws-btn[aria-pressed]`, `ws-count`, Dichte per `data-density` (opt-in, v1.0-Seiten unverändert). Doku je Baustein in `werkstatt/docs/components/`, Beispiel `werkstatt/examples/app.html`. Klick-Entwurf auf die `ws-`-Klassen umgestellt (`entwurf.css` von ~16 auf ~7,5 KB), Darstellung auf Handy und Desktop geprüft, unverändert. Personenfarbe jetzt über `--avatar-color`. Live-Referenz-Artefakt von Werkstatt auf v1.1.0 nachgezogen (neue Gruppe „Apps“ mit 8 Bausteinen).
+
+## 11. Nächster Schritt
+
+Phase 1 starten: Grundgerüst (Kern, Modul-Registry, Profile Jan/Julia, Navigation mit `ws-app`/`ws-nav`, Werkstatt als Submodul auf `werkstatt-v1.1.0`, Podman-Deployment auf den Pi).

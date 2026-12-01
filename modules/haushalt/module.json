@@ -1,0 +1,12 @@
+{
+  "id": "haushalt",
+  "name": "Haushalt",
+  "icon": "broom",
+  "position": 40,
+  "version": "0.0.0",
+  "aktiv": true,
+  "stand": "geplant",
+  "phase": 2,
+  "widget": false,
+  "beschreibung": "Wiederkehrende Aufgaben je Raum und Pflanzen mit Gieß-Intervall. Kommt in Phase 2."
+}

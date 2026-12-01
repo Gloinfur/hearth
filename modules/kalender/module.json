@@ -1,0 +1,12 @@
+{
+  "id": "kalender",
+  "name": "Kalender",
+  "icon": "calendar",
+  "position": 20,
+  "version": "0.0.0",
+  "aktiv": true,
+  "stand": "geplant",
+  "phase": 4,
+  "widget": false,
+  "beschreibung": "Termine aus dem Familienkalender und Geburtstage, nur lesen (iCal). Kommt in Phase 4."
+}

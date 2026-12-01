@@ -1,0 +1,12 @@
+{
+  "name": "Hearth",
+  "short_name": "Hearth",
+  "description": "Familienplaner: Haushalt, Essen, Termine",
+  "lang": "de",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#131118",
+  "theme_color": "#131118",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

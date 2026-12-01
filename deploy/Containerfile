@@ -1,0 +1,30 @@
+# Hearth – Container-Image. Gebaut wird auf dem Pi (arm64) aus dem fertigen Paket von deploy/paket_bauen.sh:
+# das Frontend ist dann schon gebaut (frontend/build), hier wird nur Python installiert.
+#
+#   podman build -t localhost/hearth:latest -f deploy/Containerfile .
+FROM docker.io/library/python:3.13-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    TZ=Europe/Berlin \
+    HEARTH_TZ=Europe/Berlin \
+    HEARTH_DATA_DIR=/data \
+    HEARTH_MODULES_DIR=/app/modules \
+    HEARTH_STATIC_DIR=/app/static
+
+WORKDIR /app
+COPY backend/requirements.txt ./requirements.txt
+RUN pip install -r requirements.txt
+
+COPY backend/hearth ./hearth
+COPY modules ./modules
+COPY frontend/build ./static
+
+VOLUME /data
+EXPOSE 8091
+
+# Ein Worker reicht für eine Familie und schont den 1-GB-Pi
+CMD ["python", "-m", "uvicorn", "--factory", "hearth.app:create_app", \
+     "--host", "0.0.0.0", "--port", "8091", "--workers", "1", "--no-access-log"]

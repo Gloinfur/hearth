@@ -1,0 +1,12 @@
+.git
+**/node_modules
+**/__pycache__
+**/.venv
+daten
+dist
+entwurf
+vendor
+frontend/src
+frontend/static
+frontend/.svelte-kit
+backend/tests

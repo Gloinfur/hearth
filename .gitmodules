@@ -1,0 +1,3 @@
+[submodule "vendor/styleguides"]
+	path = vendor/styleguides
+	url = https://github.com/Gloinfur/my_styleguides.git
