@@ -18,15 +18,27 @@ jede Route mit 404, ohne dass das Modul selbst etwas prüfen muss.
 from __future__ import annotations
 
 import sqlite3
+from pathlib import Path
 from typing import Iterator
 
 from fastapi import Depends, Header, HTTPException, Request
 
 from . import kern
 from .db import verbinden
-from .kern import ereignisse, heute, jetzt  # noqa: F401 – Weitergabe an Module
+from .kern import ereignisse, heute, jetzt, zeitzone  # noqa: F401 – Weitergabe an Module
 
-__all__ = ["db", "ich", "ich_optional", "person", "personen", "ereignisse", "heute", "jetzt"]
+__all__ = [
+    "db", "db_pfad", "verbinden", "ich", "ich_optional", "person", "personen", "ereignisse", "heute", "jetzt", "zeitzone",
+]
+
+
+def db_pfad(request: Request) -> Path:
+    """FastAPI-Abhängigkeit: Pfad der Datenbank.
+
+    Für Arbeit außerhalb der Anfrage (z. B. ein Abruf im Hintergrund-Thread), die sich mit
+    ``verbinden(pfad)`` eine eigene Verbindung öffnet und sie selbst wieder schließt.
+    """
+    return request.app.state.einstellungen.db_pfad
 
 
 def db(request: Request) -> Iterator[sqlite3.Connection]:

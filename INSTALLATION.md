@@ -57,6 +57,29 @@ Im Heimnetz `http://192.168.178.28:8091` in Chrome öffnen → Menü (⋮) → �
 
 Ohne HTTPS gibt es keine echte App-Installation, keinen Offline-Modus und keine Benachrichtigungen (Entscheidung V1). Die Verknüpfung öffnet Hearth im Browser.
 
+## 5a. Kalender einrichten (ab 0.4.0)
+
+Die privaten iCal-Adressen sind geheim (wer sie kennt, sieht alle Termine). Sie stehen deshalb **nur** auf dem Pi in `/opt/hearth/hearth.env`, nie im Repo, nie im Chat.
+
+1. Adresse holen: Google Kalender im Browser → ⚙ Einstellungen → links den Kalender wählen → „Kalender integrieren“ → **„Privatadresse im iCal-Format“** kopieren (endet auf `/basic.ics`). Für jeden Kalender wiederholen.
+2. Auf dem Pi eintragen:
+   ```bash
+   ssh pi
+   nano /opt/hearth/hearth.env
+   ```
+   je Kalender eine Zeile, ohne Anführungszeichen und ohne Leerzeichen um das `=`:
+   ```
+   HEARTH_ICAL_FAMILIE=https://calendar.google.com/calendar/ical/…/basic.ics
+   HEARTH_ICAL_JAN=https://…
+   HEARTH_ICAL_JULIA=https://…
+   HEARTH_ICAL_GEBURTSTAGE=https://…
+   ```
+   `JAN`/`JULIA` bekommen Name und Farbe des Profils, `GEBURTSTAGE` wird als Geburtstagskalender gezeigt, jede weitere Kennung (z. B. `HEARTH_ICAL_SCHULE`) ist ein zusätzlicher Kalender; Anzeigename optional mit `HEARTH_ICAL_SCHULE_NAME=Schule & Kita`. Speichern mit Strg+O, Enter, Strg+X. Rechte bleiben 600 (`ls -l /opt/hearth/hearth.env` zeigt `-rw------- hearth hearth`).
+3. Hearth neu starten: `./deploy/aufspielen.sh` aus WSL, oder auf dem Pi als `hearth` `systemctl --user restart hearth`.
+4. In Hearth unter „Kalender“ prüfen. Klappt ein Kalender nicht, steht dort eine gelbe Meldung mit dem Grund (die Adresse selbst zeigt Hearth nie an).
+
+Hearth holt die Kalender beim Anschauen, höchstens alle 15 Minuten; „Aktualisieren“ holt sofort. Wird eine Adresse in Google zurückgesetzt, die neue in `hearth.env` eintragen und neu starten.
+
 ## 6. Betrieb
 
 ```bash
@@ -73,7 +96,7 @@ podman stats --no-stream                          # Speicherverbrauch
 | --- | --- |
 | Datenbank | `/opt/hearth/daten/hearth.db` (eine Datei, SQLite) |
 | Sicherungen vor jedem Update | `/opt/hearth/sicherung/` (die letzten 10) |
-| Konfiguration, später iCal-Adressen | `/opt/hearth/hearth.env` (nur dort, nie ins Repo) |
+| Konfiguration, iCal-Adressen | `/opt/hearth/hearth.env` (nur dort, nie ins Repo; siehe 5a) |
 | Laufende Version | `/opt/hearth/app` → `/opt/hearth/releases/<version>` (die letzten 3 bleiben) |
 
 **Zurück zur vorigen Version:** `ln -sfn /opt/hearth/releases/<alt> /opt/hearth/app` (als root), dann als `hearth` `bash /opt/hearth/app/deploy/pi/aktualisieren.sh`. Die Datenbank bleibt, neue Migrationen werden aber nicht zurückgedreht: im Zweifel die Sicherung aus `/opt/hearth/sicherung/` zurückkopieren (Dienst vorher stoppen).

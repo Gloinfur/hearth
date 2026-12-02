@@ -87,6 +87,45 @@ textarea.ws-input.hn-textarea { height: auto; min-height: 96px; padding: var(--s
 .hn-idee__foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .hn-idee__foot .ws-btn { margin-left: auto; }
 
+/* ---------- Kalender (Modul Kalender: Seite und Heute) ---------- */
+/* Agenda-Eintrag als Knopf (öffnet Details); Werkstatt ws-agenda ist ein div */
+button.ws-agenda.hn-termin { width: 100%; margin: 0; border: 0; border-bottom: 1px solid var(--border); background: none; color: inherit;
+  font: inherit; text-align: left; cursor: pointer; }
+button.ws-agenda.hn-termin:last-child { border-bottom: 0; }
+button.ws-agenda.hn-termin:hover { background: var(--surface-2); }
+.hn-termin__body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hn-termin__body .ws-agenda__meta { flex-wrap: wrap; column-gap: var(--space-3); row-gap: 0; }
+.hn-termin__ort { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.hn-termin__geb { display: inline-flex; color: var(--highlight-text); }
+.hn-termin__geb .ws-icon { width: 18px; height: 18px; }
+.hn-termin--leer { min-height: 44px; }
+@media (pointer: coarse) { button.ws-agenda.hn-termin { min-height: 52px; } }
+
+.hn-kal-toolbar { gap: var(--space-2) var(--space-3); }
+.hn-kal-nav { display: flex; gap: var(--space-1); }
+.hn-kal-titel { font: 600 15px/22px var(--font-sans); display: flex; align-items: baseline; gap: var(--space-2); }
+.hn-kal-toolbar .hn-kal-neu { margin-left: auto; }
+.hn-kal-filter { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: calc(-1 * var(--space-2)) 0 var(--space-4); }
+.hn-kal-filter .ws-btn[aria-pressed="false"] .ws-cal-dot { opacity: 0.5; text-decoration: line-through; }
+.hn-kal-toolbar + .hn-kal-filter, .hn-kal-filter + .ws-alert, .ws-alert + .ws-alert { margin-top: 0; }
+.hn-kal-filter ~ .ws-alert, .hn-kal-toolbar ~ .ws-alert { margin-bottom: var(--space-3); }
+
+/* Woche: Handy untereinander, ab 900 px sieben Spalten */
+.hn-woche { display: flex; flex-direction: column; gap: var(--space-3); }
+.hn-woche__tag--heute .ws-agenda-day { color: var(--accent-text); }
+@media (min-width: 900px) {
+  .hn-woche { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-2); align-items: start; }
+  .hn-woche__tag--heute { border-color: var(--accent); }
+  .hn-woche .ws-agenda-day { padding: var(--space-2); }
+  .hn-woche .ws-agenda { grid-template-columns: 1fr; gap: 2px; padding: var(--space-2); }
+  .hn-woche .ws-agenda__time { display: flex; align-items: baseline; gap: var(--space-1); }
+  .hn-woche .ws-agenda__time small { display: inline; }
+  .hn-woche .ws-agenda__time small:not(.ws-agenda__allday)::before { content: "– "; }
+  .hn-woche .ws-agenda__time small.hn-bis::before { content: none; }
+  .hn-woche .ws-agenda__title { overflow-wrap: anywhere; }
+  .hn-woche .hn-termin--leer > span:first-child { display: none; }
+}
+
 /* ---------- Bottom Sheet / Dialog (Sheet.svelte) ---------- */
 .hn-sheet { width: 100%; max-width: 480px; margin: auto auto 0; padding: 0;
   border: 1px solid var(--border); border-radius: var(--radius-lg) var(--radius-lg) 0 0; background: var(--surface-3); color: var(--ink);

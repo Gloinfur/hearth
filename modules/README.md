@@ -27,7 +27,7 @@ modules/<id>/
 ## Regeln
 
 1. Eigene Tabellen mit Präfix `<id>_`. Die Migrationen werden beim Start geprüft: wer fremde Tabellen anlegt oder ändert, wird nicht geladen.
-2. Andere Module nur über den Kern: `hearth.modul_api` im Backend (`db`, `ich`, `person`, `ereignisse`, `heute`), `$kern` im Frontend.
+2. Andere Module nur über den Kern: `hearth.modul_api` im Backend (`db`, `ich`, `person`, `personen`, `ereignisse`, `heute`, `jetzt`, `zeitzone`; für Hintergrund-Threads `db_pfad` + `verbinden`), `$kern` im Frontend.
 3. Ein Modul, das beim Laden scheitert, wird unter „Mehr“ als Fehler angezeigt. Der Rest läuft weiter.
 4. Ausgeschaltete Module: alle Routen unter `/api/<id>/` antworten mit 404, die Navigation blendet sie aus. Die Daten bleiben.
 

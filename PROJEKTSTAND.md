@@ -6,10 +6,10 @@
 
 | | |
 | --- | --- |
-| **Status** | Phase 3 (Gerichte) fertig als Hearth 0.3.0, lokal getestet; Aufspielen auf den Pi durch Jan steht aus. Auf dem Pi läuft 0.2.0 (Haushalt) |
+| **Status** | Phase 4 (Kalender + Geburtstage) fertig als Hearth 0.4.0, lokal getestet; Aufspielen und iCal-Adressen eintragen durch Jan steht aus. Auf dem Pi läuft 0.3.0 (Gerichte) |
 | **Ordner** | `D:\99_claude-workspace\projects\hearth` (eigenes Git-Repo, lokal, ohne Remote) |
 | **Design System** | Werkstatt als Submodul `vendor/styleguides`, Tag `werkstatt-v1.1.0` |
-| **Zuletzt aktualisiert** | 2026-12-01 |
+| **Zuletzt aktualisiert** | 2026-12-02 |
 
 ---
 
@@ -129,6 +129,8 @@ PocketBase = ein einzelnes Programm mit SQLite, Login, Admin-Oberfläche und Liv
 
 **Geklärt 2026-11-30:** Familien- und Geburtstagskalender haben beide eine private iCal-Adresse → Anbindung in V1 nur per iCal, kein OAuth, kein Dienstkonto. Die Adressen sind geheim: sie kommen **nicht** in Dateien im Workspace, sondern direkt in die Konfiguration auf dem Pi.
 
+**Umgesetzt 2026-12-02 (Phase 4):** beliebig viele Kalender (Wunsch Jan: Julias, seiner, Familie, Geburtstage in einer Ansicht), je Kalender eine Zeile `HEARTH_ICAL_<KENNUNG>=<Adresse>` in `/opt/hearth/hearth.env`. Anleitung: `INSTALLATION.md`, Abschnitt 5a; Regeln für Namen und Farben: Annahme K1.
+
 ---
 
 ## 5. UI/UX – Konzept
@@ -174,6 +176,7 @@ essen_gekocht        id, gericht_id, person, datum, zeitpunkt, vorher
 haushalt_aufgabe     id, name, raum, intervall_tage, zustaendig (Pflicht), hinweis, zuletzt, angelegt, geloescht
 haushalt_pflanze     id, name, standort, intervall_tage, hinweis, zuletzt, angelegt, geloescht
 haushalt_log         id, typ (aufgabe/pflanze), ref_id, person, datum, zeitpunkt, vorher
+kalender_stand       quelle, fingerabdruck, abgerufen, versucht, fehler, ereignisse (JSON)  -- nur Zwischenspeicher, nie die Adressen
 ```
 
 Haushalt umgesetzt in Phase 2 (`modules/haushalt/backend/migrations/001_haushalt.sql`); Fälligkeit wird nicht gespeichert, sondern berechnet (siehe 7.2).
@@ -245,6 +248,21 @@ Gerichte umgesetzt in Phase 3 (`modules/essen/backend/migrations/001_essen.sql`)
 | G9 | Gerichtsnamen sind eindeutig (Groß-/Kleinschreibung egal); Löschen wie im Haushalt: verschwindet, bleibt mit Zeitstempel in der Datenbank. Start ohne Beispielgerichte | Keine Doppelten in der Sammlung; eure Gerichte kennt nur ihr |
 | G10 | Neu im Kern: Icons (Blatt, Lupe, Daumen hoch/runter, Flamme, Minus), `hn-textarea` (Werkstatt hat kein mehrzeiliges Feld), `hn-fav` (gedrückter Schalter in Bernstein) und `hn-idee` in `app.css` | Für Werkstatt v1.1.1 vormerken: Textfeld mehrzeilig, Umschalter in highlight |
 
+### 7.4 Annahmen aus Phase 4 (2026-12-02, von Claude ohne Rückfrage getroffen, bitte bestätigen oder ändern)
+
+| Nr. | Annahme | Warum |
+| --- | --- | --- |
+| K1 | Beliebig viele Kalender: jede Zeile `HEARTH_ICAL_<KENNUNG>=<Adresse>` in `hearth.env` ist ein Kalender. `FAMILIE` → „Familie“ (Farbe 1), `JAN`/`JULIA` → Name und Profilfarbe (Türkis/Rosé), Kennung beginnt mit `GEBURTSTAG` → Geburtstagskalender (Farbe 2), alles andere → Name aus der Kennung (Farbe 5). Optionaler Anzeigename `HEARTH_ICAL_<KENNUNG>_NAME=…`. Reihenfolge: Familie, Personen, weitere, Geburtstage | Wunsch von Jan (mehrere Kalender in einer Ansicht); keine Oberfläche, über die Adressen eingegeben werden, damit sie nur auf dem Pi stehen |
+| K2 | Abruf beim Anschauen, höchstens alle 15 Minuten, im Hintergrund (bis dahin gilt der letzte Stand); nur ohne jeden Stand wartet die Seite. „Aktualisieren“ holt sofort. Bei Fehlern bleibt der letzte Stand, der Kalender zeigt eine gelbe Meldung. Der Stand liegt in `kalender_stand` (für Neustarts), mit Fingerabdruck der Adresse statt der Adresse | Pi und Google schonen, nach Neustart sofort Termine; Geheimnis nie in der Datenbank |
+| K3 | Eigener kleiner iCal-Leser (`modules/kalender/backend/ical.py`) statt Zusatzpaketen: Wiederholungen täglich/wöchentlich/monatlich/jährlich mit Intervall, Anzahl, Ende, „2. Montag“, „letzter Freitag“, Ausnahmen, geänderte Einzeltermine, Zeitzonen. Nicht: Kalenderwochen-/Jahrestag-Regeln, stündlich | Pi sparsam, Image bleibt klein; Google nutzt die nicht unterstützten Regeln praktisch nie |
+| K4 | Kalenderseite zeigt eine Woche (Mo–So) mit Vor/Zurück/Heute: Handy als Agenda-Liste, ab 900 px sieben Spalten. Antippen öffnet Details (Zeit, Ort, Kalender, Beschreibung). Keine Monatsansicht | Wie im Konzept (Agenda Handy, Woche Desktop) |
+| K5 | Kalender lassen sich je Gerät ein- und ausblenden (Knöpfe über der Woche), das wirkt auch auf „Heute“ | Wie „Nur meine“ (H6): z. B. Julia blendet Jans Kalender auf ihrem Handy aus |
+| K6 | Steht ein Termin in mehreren Kalendern (Einladung: gleiche Termin-ID und Beginn), erscheint er einmal mit allen Kalendernamen | Sonst doppelte Einträge, sobald Jan und Julia beide eingeladen sind |
+| K7 | Geburtstage: Alter aus einer Jahreszahl im Titel oder in der Beschreibung („Oma (1948)“, „* 1948“), sonst aus dem Startjahr der jährlichen Serie (Termin am Geburtstag angelegt); gezeigt nur von 1 bis 120 Jahren. Name aus „X hat Geburtstag“, „Geburtstag X“, „X’s birthday“, sonst der Titel | Google-Geburtstage und selbst angelegte Serien haben kein eigenes Feld fürs Geburtsjahr. **Falsches Alter möglich**, wenn eine Serie nicht im Geburtsjahr beginnt: dann Jahreszahl in den Titel schreiben |
+| K8 | „Heute“: Abschnitt **Termine** (heute und morgen) und **Geburtstage** (nächste 14 Tage, „bald“ bis 3 Tage, „heute“ mit Geschenk) zwischen Haushalt und Essensidee, wie im Entwurf. Ohne Geburtstagskalender fehlt der Abschnitt | Freigegebener Entwurf; Kennzahlen-Leiste weiter Phase 5 (H9) |
+| K9 | Einzeltermine, die mehr als 400 Tage zurückliegen, werden nicht gespeichert; eine Abfrage umfasst höchstens 62 Tage | Speicher auf dem Pi; ältere Wochen braucht man selten |
+| K10 | Kern erweitert: `modul_api` um `db_pfad`, `verbinden` (für Hintergrund-Abruf) und `zeitzone`; Icons Pfeil links, Ort, Wiederholung; Agenda-Eintrag als Knopf (`hn-termin` in `app.css`) | Für Werkstatt v1.1.1 vormerken: anklickbarer Agenda-Eintrag |
+
 ## 8. Offene Fragen
 
 - [x] Variante A (FastAPI) oder B (PocketBase)? → **A, entschieden 2026-11-30**
@@ -265,8 +283,8 @@ Gerichte umgesetzt in Phase 3 (`modules/essen/backend/migrations/001_essen.sql`)
 | 0 | Planung: Architektur, Stack, UI/UX, offene Fragen klären | erledigt |
 | 1 | Grundgerüst: Kern, Modul-Registry, Profile, Navigation, Werkstatt eingebunden, Deployment auf Pi (PWA erst mit HTTPS) | erledigt (2026-12-01) |
 | 2 | Modul Haushalt (Aufgaben + Pflanzen) – geringste Abhängigkeiten, schneller Nutzen | erledigt (2026-12-01), läuft auf dem Pi |
-| 3 | Modul Gerichte | fertig (2026-12-01), Aufspielen offen |
-| 4 | Modul Kalender + Geburtstage (Google) | – |
+| 3 | Modul Gerichte | erledigt (2026-12-01), läuft auf dem Pi |
+| 4 | Modul Kalender + Geburtstage (Google) | fertig (2026-12-02), Aufspielen und Adressen eintragen offen |
 | 5 | „Heute“-Seite mit Widgets, Feinschliff, Backup | – |
 | 6+ | Erweiterungen (Einkaufsliste, Essensplan, Benachrichtigungen …) | – |
 
@@ -302,10 +320,14 @@ Gerichte umgesetzt in Phase 3 (`modules/essen/backend/migrations/001_essen.sql`)
 
 - **2026-12-01** – Phase 3 Modul Gerichte umgesetzt (Annahmen G1–G10 in 7.3), Version **0.3.0**, Modul `essen` 1.0.0 (`stand: bereit`, Widget an). Backend `modules/essen/backend/`: Migration `001_essen.sql` (Gericht, Zutat, Bewertung, Kochverlauf), Routen für Gerichte (Liste, anlegen, ändern, löschen), Charlotte-Favorit, eigene Bewertung, „heute gekocht“ mit Zurücknehmen und Verlauf, Gewicht für den Zufallsvorschlag, Ereignis `essen.gekocht`, Zutatenzeilen werden in Menge und Name zerlegt. Frontend `modules/essen/frontend/`: Seite mit Suche, Filtern (Charlotte-Favorit, Schnell, Vegetarisch), „Was kochen wir?“-Karte, Liste mit Merkmalen, „zuletzt gekocht“ und Bewertungen von Jan/Julia; Details mit Bewertung, Zutaten, Rezept, Verlauf; Anlegen/Bearbeiten/Löschen; Widget „Essensidee“ für Heute. **Getestet:** 46 Backend-Tests grün (15 neu für Essen), Frontend-Build ohne Warnungen, im Browser lokal geprüft (Desktop und Handy, dunkel und hell: Filter, Suche über Zutaten, Würfeln, Details, Bewerten, Heute gekocht mit Verlauf, Anlegen mit Zutaten, Widget mit „Andere Idee“; keine Konsolenfehler). **Nicht getestet:** auf dem Pi (kein Zugriff).
 
+- **2026-12-01** – Jan hat Hearth **0.3.0 auf den Pi aufgespielt**, Gerichte laufen dort, Rückmeldung: gefällt ihm.
+
+- **2026-12-02** – Phase 4 Modul Kalender umgesetzt (Annahmen K1–K10 in 7.4), Version **0.4.0**, Modul `kalender` 1.0.0 (`stand: bereit`, Widget an). Auf Jans Wunsch **beliebig viele Kalender in einer Ansicht** (Familie, Jan, Julia, Geburtstage, weitere), je Kalender eine Zeile `HEARTH_ICAL_<KENNUNG>` in `/opt/hearth/hearth.env`. Backend `modules/kalender/backend/`: eigener iCal-Leser `ical.py` (Wiederholungen, Ausnahmen, geänderte Einzeltermine, Zeitzonen, ganztägig/mehrtägig) ohne Zusatzpakete, Abruf per `urllib` im Hintergrund höchstens alle 15 Minuten, Zwischenspeicher `kalender_stand` (Migration `001_kalender.sql`), Routen `kalender`, `termine`, `geburtstage`, `aktualisieren`; Fehlermeldungen nennen nie die Adresse. Frontend `modules/kalender/frontend/`: Wochenansicht (Handy Liste, Desktop sieben Spalten), Kalender ein-/ausblenden je Gerät, Details, Hinweis bei Abruffehlern, Leerzustand mit Anleitung; Widget „Termine“ (heute, morgen) und „Geburtstage“ (14 Tage) für Heute. Doku: `INSTALLATION.md` Abschnitt 5a, `deploy/hearth.env.beispiel`. **Getestet:** 67 Backend-Tests grün (21 neu: Leser mit Serien, Ausnahmen, Sommerzeit, 29. Februar, Vorspulen; API mit fünf Kalendern, Einladung in zwei Kalendern, Geburtstage mit Alter, Zwischenspeicher und Neustart, geänderte Adresse, Abruffehler ohne Adresse); Messung: 2,3-MB-Kalender in 0,4 s gelesen (PC, Pi ca. 10× langsamer, läuft im Hintergrund), Woche aus 300 Serien in 0,06 s. Frontend-Build ohne Warnungen; im Browser lokal mit vier Testkalendern über einen lokalen Webserver und einem absichtlich fehlerhaften geprüft (Desktop und Handy: Woche, Vor/Zurück, Ausblenden, Details, Heute-Abschnitte, gelbe Fehlermeldung; keine Konsolenfehler). **Nicht getestet:** echte Google-Adressen und der Pi (kein Zugriff).
+
 ## 11. Nächster Schritt
 
-1. **Jan:** Hearth 0.3.0 aufspielen: in WSL `cd /mnt/d/99_claude-workspace/projects/hearth && ./deploy/aufspielen.sh` (baut, testet, sichert die Datenbank, startet neu). Danach unter „Essen“ die Gerichte anlegen, die allen schmecken, und Charlottes Favoriten markieren.
-2. **Jan:** Annahmen G1–G10 (7.3), H1–H10 (7.2) und P1–P12 (7.1) bestätigen oder ändern.
+1. **Jan:** Kalender eintragen und 0.4.0 aufspielen, genau wie in `INSTALLATION.md` Abschnitt 5a: Adressen in Google holen („Privatadresse im iCal-Format“), auf dem Pi `nano /opt/hearth/hearth.env`, je Kalender `HEARTH_ICAL_FAMILIE=…`, `HEARTH_ICAL_JAN=…`, `HEARTH_ICAL_JULIA=…`, `HEARTH_ICAL_GEBURTSTAGE=…`; danach in WSL `cd /mnt/d/99_claude-workspace/projects/hearth && ./deploy/aufspielen.sh`. Unter „Kalender“ prüfen, ob alle ohne gelbe Meldung erscheinen und ob das Alter bei Geburtstagen stimmt (K7).
+2. **Jan:** Annahmen K1–K10 (7.4), G1–G10 (7.3), H1–H10 (7.2) und P1–P12 (7.1) bestätigen oder ändern.
 3. **Jan:** Nach ein paar Tagen Speicher auf dem Pi ansehen (`free -h`, `podman stats --no-stream` als `hearth`).
-4. **Werkstatt v1.1.1:** Tab-Markierung `bottom: 0` statt `-1px`; mehrzeiliges Textfeld (`hn-textarea`) und Umschalter in Bernstein (`hn-fav`) übernehmen (stehen bisher nur in Hearths `app.css`).
-5. **Phase 4: Modul Kalender + Geburtstage** (iCal-Adressen nur in `/opt/hearth/hearth.env` auf dem Pi).
+4. **Werkstatt v1.1.1:** Tab-Markierung `bottom: 0` statt `-1px`; mehrzeiliges Textfeld (`hn-textarea`), Umschalter in Bernstein (`hn-fav`) und anklickbarer Agenda-Eintrag (`hn-termin`) übernehmen (stehen bisher nur in Hearths `app.css`).
+5. **Phase 5:** „Heute“-Seite mit Kennzahlen-Leiste (Überfällig, Heute fällig, Termine), Reihenfolge der Widgets, Feinschliff, Backup-Konzept.

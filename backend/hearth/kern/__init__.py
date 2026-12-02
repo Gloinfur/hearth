@@ -24,6 +24,11 @@ def zeitzone_setzen(name: str) -> None:
     _zone = ZoneInfo(name)
 
 
+def zeitzone() -> ZoneInfo:
+    """Zeitzone der Familie (HEARTH_TZ, Standard Europe/Berlin)."""
+    return _zone
+
+
 def jetzt() -> datetime:
     """Aktuelle Zeit in der Zeitzone der Familie (Standard Europe/Berlin)."""
     return datetime.now(timezone.utc).astimezone(_zone)

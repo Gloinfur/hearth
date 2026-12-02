@@ -1,6 +1,6 @@
 {
   "name": "hearth-frontend",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "description": "Hearth – Oberfläche (SvelteKit, statischer Build, Werkstatt v1.1.0)",
