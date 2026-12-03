@@ -188,3 +188,165 @@ export async function loeschen(g) {
 }
 
 export const verlauf = (g) => api.get(`essen/gerichte/${g.id}/verlauf`);
+
+// ---------- Wochenplan ----------
+
+export const iso = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** Montag der Woche von d */
+export const wochenStart = (d) => datum.plusTage(d, -((d.getDay() + 6) % 7));
+
+export const WOCHENTAGE = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+
+export const plan = $state({
+  /** geplante Tage: { 'JJJJ-MM-TT': { datum, gericht_id, name, text, gericht_geloescht, von } } */
+  tage: {},
+  /** Montag der gezeigten Woche (Seite /essen/plan) */
+  woche: wochenStart(datum.heute()),
+  wocheGeladen: false,
+  heuteGeladen: false,
+  fehler: null,
+  /** Tag, dessen Auswahl-Sheet offen ist ('JJJJ-MM-TT') oder null */
+  auswahl: null,
+  beschaeftigt: false
+});
+
+async function zeitraumLaden(von, tage) {
+  const liste = await api.get(`essen/plan?von=${iso(von)}&tage=${tage}`);
+  for (let i = 0; i < tage; i++) delete plan.tage[iso(datum.plusTage(von, i))];
+  for (const e of liste) plan.tage[e.datum] = e;
+}
+
+let wochenNummer = 0;
+/** Woche der Seite laden (alte Antworten nach schnellem Blättern werden verworfen) */
+export async function wocheLaden() {
+  const meine = ++wochenNummer;
+  const von = plan.woche;
+  try {
+    const liste = await api.get(`essen/plan?von=${iso(von)}&tage=7`);
+    if (meine !== wochenNummer) return;
+    for (let i = 0; i < 7; i++) delete plan.tage[iso(datum.plusTage(von, i))];
+    for (const e of liste) plan.tage[e.datum] = e;
+    plan.fehler = null;
+  } catch (e) {
+    if (meine === wochenNummer) plan.fehler = e.message;
+  } finally {
+    if (meine === wochenNummer) plan.wocheGeladen = true;
+  }
+}
+
+export function wocheSetzen(montag) {
+  plan.woche = montag;
+  plan.wocheGeladen = false;
+  wocheLaden();
+}
+
+/** Heute und morgen (für „Heute“ und das Wandtablet) */
+export const heuteLaden = einmalGleichzeitig(async () => {
+  try {
+    await zeitraumLaden(datum.heute(), 2);
+    plan.fehler = null;
+  } catch (e) {
+    plan.fehler = e.message;
+  } finally {
+    plan.heuteGeladen = true;
+  }
+});
+
+/** Gerichte und Plan für heute/morgen aktuell halten (Widget, Wandtablet). Gibt Aufräumfunktion zurück. */
+export function heuteBeobachten() {
+  const a = auffrischen(laden);
+  const b = auffrischen(heuteLaden);
+  return () => (a(), b());
+}
+
+export const geplant = (tagIso) => plan.tage[tagIso] ?? null;
+
+/** Tag planen: { gericht_id } oder { text }. Gibt den neuen Eintrag zurück, wirft ApiFehler. */
+export async function planen(tagIso, daten, mitToast = true) {
+  const vorher = plan.tage[tagIso] ?? null;
+  const neu = await api.put(`essen/plan/${tagIso}`, daten);
+  plan.tage[tagIso] = neu;
+  if (mitToast) {
+    toast(`${tagText(tagIso)}: ${neu.name}`, async () => {
+      try {
+        await wiederherstellen(tagIso, vorher);
+      } catch (f) {
+        toast(f.message);
+      }
+    });
+  }
+  return neu;
+}
+
+async function wiederherstellen(tagIso, vorher) {
+  if (vorher) plan.tage[tagIso] = await api.put(`essen/plan/${tagIso}`, vorher.gericht_id != null ? { gericht_id: vorher.gericht_id } : { text: vorher.text });
+  else {
+    await api.delete(`essen/plan/${tagIso}`);
+    delete plan.tage[tagIso];
+  }
+}
+
+export async function planFreigeben(tagIso) {
+  const vorher = plan.tage[tagIso] ?? null;
+  if (!vorher) return;
+  await api.delete(`essen/plan/${tagIso}`);
+  delete plan.tage[tagIso];
+  toast(`${tagText(tagIso)} ist wieder frei.`, async () => {
+    try {
+      await wiederherstellen(tagIso, vorher);
+    } catch (f) {
+      toast(f.message);
+    }
+  });
+}
+
+/** „Mittwoch“, „heute“, „morgen“ */
+export function tagText(tagIso) {
+  const n = datum.tageZwischen(datum.ausIso(tagIso), datum.heute());
+  if (n === 0) return 'Heute';
+  if (n === 1) return 'Morgen';
+  return WOCHENTAGE[(datum.ausIso(tagIso).getDay() + 6) % 7];
+}
+
+/**
+ * Leere Tage der gezeigten Woche ab heute mit gewichteten Zufallsvorschlägen füllen.
+ * Gerichte, die in dieser Woche schon geplant sind, kommen nicht doppelt (solange genug da sind).
+ */
+export async function leereTageFuellen() {
+  if (plan.beschaeftigt || !essen.gerichte.length) return;
+  plan.beschaeftigt = true;
+  const heuteIso = iso(datum.heute());
+  const tage = Array.from({ length: 7 }, (_, i) => iso(datum.plusTage(plan.woche, i))).filter((t) => t >= heuteIso);
+  const vergeben = new Set(tage.map((t) => plan.tage[t]?.gericht_id).filter((x) => x != null));
+  const gefuellt = [];
+  try {
+    for (const t of tage) {
+      if (plan.tage[t]) continue;
+      let pool = essen.gerichte.filter((g) => !vergeben.has(g.id));
+      if (!pool.length) pool = essen.gerichte;
+      const id = vorschlagen(pool);
+      if (id == null) break;
+      vergeben.add(id);
+      await planen(t, { gericht_id: id }, false);
+      gefuellt.push(t);
+    }
+    if (gefuellt.length) {
+      toast(gefuellt.length === 1 ? 'Ein Tag gefüllt.' : `${gefuellt.length} Tage gefüllt.`, async () => {
+        try {
+          for (const t of gefuellt) await wiederherstellen(t, null);
+        } catch (f) {
+          toast(f.message);
+        }
+      });
+    } else toast('In dieser Woche ist kein Tag mehr frei.');
+  } catch (f) {
+    toast(f.message);
+  } finally {
+    plan.beschaeftigt = false;
+  }
+}
+
+/** Ist das Modul Einkauf eingeschaltet? (Knopf „Auf die Einkaufsliste“) */
+export const einkaufAktiv = (module) => module.some((m) => m.id === 'einkauf' && m.aktiv);

@@ -8,3 +8,5 @@ export { default as Leer } from './Leer.svelte';
 export { default as Sheet } from './Sheet.svelte';
 export { toast, toastSchliessen } from './toast.svelte.js';
 export { auffrischen, einmalGleichzeitig, uhr } from './auffrischen.svelte.js';
+// Adresse ändern ohne neu zu laden (z. B. Abfrage-Parameter nach dem Auswerten entfernen), Seite wechseln
+export { goto, replaceState } from '$app/navigation';

@@ -12,6 +12,13 @@ Routen (unter /api/essen/)::
     POST   /gerichte/{id}/gekocht        heute gekocht: zuletzt_gekocht = heute, Eintrag im Verlauf
     DELETE /gerichte/{id}/gekocht        „heute gekocht“ zurücknehmen
     GET    /gerichte/{id}/verlauf        wer hat wann gekocht (letzte 10)
+    GET    /plan?von=JJJJ-MM-TT&tage=7   Wochenplan: geplante Tage im Zeitraum
+    PUT    /plan/{JJJJ-MM-TT}            Tag planen: Gericht (gericht_id) oder freier Text
+    DELETE /plan/{JJJJ-MM-TT}            Tag wieder frei
+
+Dienste für andere Module (hearth.modul_api.anbieten):
+    einkauf.zutaten(von, bis)        Zutaten der geplanten Gerichte, für die Einkaufsliste
+    verteilung.beitraege(von, bis)   wer hat gekocht und wer hat Essen geplant
 
 Der Zufallsvorschlag „Was kochen wir?“ läuft im Browser, gewichtet mit ``gewicht``
 (Charlotte-Favorit und „mag ich“ öfter, kürzlich Gekochtes seltener), siehe ``_gewicht``.
@@ -20,13 +27,13 @@ Der Zufallsvorschlag „Was kochen wir?“ läuft im Browser, gewichtet mit ``ge
 # Ohne ``from __future__ import annotations``, damit FastAPI die Eingabe-Klassen direkt sieht.
 import re
 import sqlite3
-from datetime import date
+from datetime import date, timedelta
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Response
-from pydantic import BaseModel, Field, field_validator
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import BaseModel, Field, field_validator, model_validator
 
-from hearth.modul_api import db, ereignisse, heute, ich, jetzt
+from hearth.modul_api import anbieten, db, ereignisse, heute, ich, jetzt
 
 router = APIRouter()
 
@@ -87,6 +94,24 @@ class FavoritEingabe(BaseModel):
 
 class BewertungEingabe(BaseModel):
     wertung: Literal["ja", "geht", "nein"] | None
+
+
+class PlanEingabe(BaseModel):
+    gericht_id: int | None = None
+    text: str = Field(default="", max_length=80, description="statt eines Gerichts, z. B. „Reste“ oder „Pizza bestellen“")
+
+    @field_validator("text", mode="before")
+    @classmethod
+    def _trimmen(cls, v):
+        return " ".join(v.split()) if isinstance(v, str) else v
+
+    @model_validator(mode="after")
+    def _eins_von_beiden(self):
+        if self.gericht_id is None and not self.text:
+            raise ValueError("Bitte ein Gericht wählen oder etwas eintragen.")
+        if self.gericht_id is not None:
+            self.text = ""
+        return self
 
 
 # ---------- Hilfen ----------
@@ -323,3 +348,107 @@ def verlauf(gid: int, con: sqlite3.Connection = Depends(db)) -> list[dict]:
         "SELECT person, datum, zeitpunkt FROM essen_gekocht WHERE gericht_id = ? ORDER BY id DESC LIMIT 10", (gid,)
     )
     return [dict(r) for r in zeilen]
+
+
+# ---------- Wochenplan ----------
+
+PLAN_MAX_TAGE = 42
+WOCHENTAGE = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
+
+_PLAN_SQL = (
+    "SELECT p.datum, p.gericht_id, p.text, p.von, p.geaendert, g.name AS gericht_name, g.geloescht AS gericht_geloescht"
+    " FROM essen_plan p LEFT JOIN essen_gericht g ON g.id = p.gericht_id"
+)
+
+
+def _plan_eintrag(r: sqlite3.Row) -> dict:
+    return {
+        "datum": r["datum"],
+        "gericht_id": r["gericht_id"],
+        # Anzeigename: Gericht (auch wenn es inzwischen gelöscht ist) oder freier Text
+        "name": r["gericht_name"] if r["gericht_id"] is not None else r["text"],
+        "text": r["text"],
+        "gericht_geloescht": r["gericht_id"] is not None and r["gericht_geloescht"] is not None,
+        "von": r["von"],
+        "geaendert": r["geaendert"],
+    }
+
+
+def _plan_tag(con: sqlite3.Connection, tag: date) -> dict | None:
+    r = con.execute(_PLAN_SQL + " WHERE p.datum = ?", (tag.isoformat(),)).fetchone()
+    return _plan_eintrag(r) if r else None
+
+
+@router.get("/plan")
+def plan(
+    von: date | None = None,
+    tage: int = Query(default=7, ge=1, le=PLAN_MAX_TAGE),
+    con: sqlite3.Connection = Depends(db),
+) -> list[dict]:
+    """Geplante Tage von ``von`` (Standard heute) an, ``tage`` Tage lang. Freie Tage fehlen in der Liste."""
+    start = von or heute()
+    ende = start + timedelta(days=tage - 1)
+    zeilen = con.execute(_PLAN_SQL + " WHERE p.datum BETWEEN ? AND ? ORDER BY p.datum", (start.isoformat(), ende.isoformat()))
+    return [_plan_eintrag(r) for r in zeilen]
+
+
+@router.put("/plan/{tag}")
+def planen(tag: date, daten: PlanEingabe, person: dict = Depends(ich), con: sqlite3.Connection = Depends(db)) -> dict:
+    if daten.gericht_id is not None:
+        _pruefen(con, daten.gericht_id)
+    con.execute(
+        "INSERT INTO essen_plan (datum, gericht_id, text, von, geaendert) VALUES (?, ?, ?, ?, ?)"
+        " ON CONFLICT(datum) DO UPDATE SET gericht_id = excluded.gericht_id, text = excluded.text,"
+        " von = excluded.von, geaendert = excluded.geaendert",
+        (tag.isoformat(), daten.gericht_id, daten.text, person["id"], jetzt().isoformat(timespec="seconds")),
+    )
+    con.commit()
+    return _plan_tag(con, tag)
+
+
+@router.delete("/plan/{tag}", status_code=204)
+def plan_loeschen(tag: date, person: dict = Depends(ich), con: sqlite3.Connection = Depends(db)) -> Response:
+    con.execute("DELETE FROM essen_plan WHERE datum = ?", (tag.isoformat(),))
+    con.commit()
+    return Response(status_code=204)
+
+
+# ---------- Dienste für andere Module ----------
+
+@anbieten("einkauf.zutaten")
+def geplante_zutaten(con: sqlite3.Connection, von: date, bis: date) -> list[dict]:
+    """Zutaten aller Gerichte, die von ``von`` bis ``bis`` geplant sind (je Gericht und Tag einmal).
+
+    ``[{"name": "Mehl", "menge": "250 g", "quelle": "Pfannkuchen (Mi)", "datum": "2026-12-09"}, …]``
+    """
+    zeilen = con.execute(
+        "SELECT p.datum, g.name AS gericht, z.menge, z.name FROM essen_plan p"
+        " JOIN essen_gericht g ON g.id = p.gericht_id AND g.geloescht IS NULL"
+        " JOIN essen_zutat z ON z.gericht_id = g.id"
+        " WHERE p.datum BETWEEN ? AND ? ORDER BY p.datum, z.position",
+        (von.isoformat(), bis.isoformat()),
+    )
+    return [
+        {
+            "name": r["name"],
+            "menge": r["menge"],
+            "quelle": f"{r['gericht']} ({WOCHENTAGE[date.fromisoformat(r['datum']).weekday()]})",
+            "datum": r["datum"],
+        }
+        for r in zeilen
+    ]
+
+
+@anbieten("verteilung.beitraege")
+def beitraege(con: sqlite3.Connection, von: date, bis: date) -> list[dict]:
+    """Wer hat im Zeitraum gekocht („Heute gekocht“) und wer hat Tage im Wochenplan eingetragen."""
+    werte = (von.isoformat(), bis.isoformat())
+    gekocht = con.execute(
+        "SELECT person, COUNT(*) AS n FROM essen_gekocht WHERE datum BETWEEN ? AND ? GROUP BY person", werte
+    )
+    geplant = con.execute(
+        "SELECT von AS person, COUNT(*) AS n FROM essen_plan WHERE substr(geaendert, 1, 10) BETWEEN ? AND ? GROUP BY von", werte
+    )
+    return [{"bereich": "Gekocht", "icon": "essen", "person": r["person"], "anzahl": r["n"]} for r in gekocht] + [
+        {"bereich": "Essen geplant", "icon": "calendar", "person": r["person"], "anzahl": r["n"]} for r in geplant
+    ]

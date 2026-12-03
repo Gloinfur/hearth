@@ -10,6 +10,8 @@ Routen (unter /api/haushalt/), jeweils für ``aufgaben`` und ``pflanzen``::
     DELETE /{art}/{id}/erledigt      Abhaken von heute zurücknehmen
     GET    /{art}/{id}/verlauf       wer hat wann erledigt/gegossen
 
+Dienst für andere Module: ``verteilung.beitraege(von, bis)`` (wer hat erledigt und gegossen).
+
 Regeln (PROJEKTSTAND.md, Entscheidungen 2026-11-30): Jede Aufgabe gehört genau einer Person
 (Jan oder Julia), Pflanzen gehören allen, abhaken darf jeder. Nächster Termin = zuletzt + Intervall.
 """
@@ -23,7 +25,7 @@ from datetime import date, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field, field_validator
 
-from hearth.modul_api import db, ereignisse, heute, ich, jetzt, personen
+from hearth.modul_api import anbieten, db, ereignisse, heute, ich, jetzt, personen
 
 router = APIRouter()
 
@@ -209,3 +211,27 @@ def _routen(art: Art, Eingabe: type[_Basis]) -> None:
 
 _routen(ARTEN["aufgaben"], AufgabeEingabe)
 _routen(ARTEN["pflanzen"], PflanzeEingabe)
+
+
+# ---------- Dienste für andere Module ----------
+
+@anbieten("verteilung.beitraege")
+def beitraege(con: sqlite3.Connection, von: date, bis: date) -> list[dict]:
+    """Wer hat im Zeitraum Aufgaben erledigt und Pflanzen gegossen.
+
+    ``uebernommen`` zählt Aufgaben, die eigentlich der anderen Person gehören (auch gelöschte Aufgaben zählen mit).
+    """
+    werte = (von.isoformat(), bis.isoformat())
+    aufgaben = con.execute(
+        "SELECT l.person, COUNT(*) AS n, SUM(CASE WHEN a.zustaendig IS NOT NULL AND a.zustaendig <> l.person THEN 1 ELSE 0 END) AS fremd"
+        " FROM haushalt_log l LEFT JOIN haushalt_aufgabe a ON a.id = l.ref_id"
+        " WHERE l.typ = 'aufgabe' AND l.datum BETWEEN ? AND ? GROUP BY l.person",
+        werte,
+    )
+    pflanzen = con.execute(
+        "SELECT person, COUNT(*) AS n FROM haushalt_log WHERE typ = 'pflanze' AND datum BETWEEN ? AND ? GROUP BY person", werte
+    )
+    return [
+        {"bereich": "Aufgaben", "icon": "broom", "person": r["person"], "anzahl": r["n"], "uebernommen": r["fremd"] or 0}
+        for r in aufgaben
+    ] + [{"bereich": "Pflanzen gegossen", "icon": "droplet", "person": r["person"], "anzahl": r["n"]} for r in pflanzen]

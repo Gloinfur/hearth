@@ -28,8 +28,8 @@
   const nav = $derived(navigation(zustand.module));
   const aktuell = $derived(page.url.pathname.split('/')[1] || 'heute');
   const titel = $derived(nav.find((n) => n.id === aktuell)?.name ?? 'Hearth');
-  // Handy: Heute + 3 Module + Mehr in der unteren Leiste, weitere Module nur unter „Mehr“
-  const extra = (i) => i > 3 && i < nav.length - 1;
+  // Handy: Heute + 4 Module + Mehr in der unteren Leiste, weitere Module nur unter „Mehr“
+  const extra = (i) => i > 4 && i < nav.length - 1;
 
   let main = $state();
   let ersterWechsel = true;

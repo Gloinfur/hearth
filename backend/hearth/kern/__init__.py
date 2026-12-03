@@ -100,3 +100,41 @@ class Ereignisse:
 
 
 ereignisse = Ereignisse()
+
+
+# ---------- Dienste: Abfragen zwischen Modulen ----------
+
+_MODUL_PRAEFIX = "hearth_modul_"
+
+
+def _modul_von(fn: Callable) -> str:
+    """Modul-id aus dem Python-Modulnamen (die Registry lädt Module als ``hearth_modul_<id>``)."""
+    name = getattr(fn, "__module__", "") or ""
+    if not name.startswith(_MODUL_PRAEFIX):
+        # Außerhalb der Registry geladen (z. B. ein Test lädt eine Datei direkt): kein Modul fragt danach
+        return f"?{name}"
+    return name[len(_MODUL_PRAEFIX):].split(".")[0]
+
+
+class Dienste:
+    """Funktionen, die ein Modul anderen anbietet, ohne dass sie sich kennen.
+
+    Ergänzt die Ereignisse (Schieben) um Abfragen (Holen): Modul essen bietet z. B.
+    ``einkauf.zutaten`` an, Modul einkauf fragt alle Anbieter. Ein Anbieter bekommt immer die
+    Datenbankverbindung der Anfrage als erstes Argument. Angefragt wird über
+    ``hearth.modul_api.dienste`` (nur eingeschaltete, fehlerfreie Module antworten).
+    """
+
+    def __init__(self) -> None:
+        self._anbieter: dict[str, dict[str, Callable]] = defaultdict(dict)
+
+    def anbieten(self, name: str, fn: Callable, modul: str | None = None) -> Callable:
+        # Je Modul und Name ein Anbieter: lädt die Registry ein Modul neu (Tests), ersetzt er den alten
+        self._anbieter[name][modul or _modul_von(fn)] = fn
+        return fn
+
+    def anbieter(self, name: str) -> dict[str, Callable]:
+        return dict(self._anbieter.get(name, {}))
+
+
+dienste = Dienste()

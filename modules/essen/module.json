@@ -3,11 +3,11 @@
   "name": "Essen",
   "icon": "essen",
   "position": 30,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "aktiv": true,
   "stand": "bereit",
   "phase": 3,
   "widget": true,
   "widget_position": 30,
-  "beschreibung": "Gerichte, die allen schmecken, mit Charlotte-Favoriten, Zutaten, Rezept und Zufallsvorschlag „Was kochen wir?“."
+  "beschreibung": "Gerichte, die allen schmecken, mit Charlotte-Favoriten, Zutaten, Rezept und Zufallsvorschlag „Was kochen wir?“ und Wochenplan."
 }

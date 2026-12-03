@@ -5,12 +5,15 @@
   import Detail from './Detail.svelte';
   import Formular from './Formular.svelte';
   import Idee from './Idee.svelte';
+  import Plan from './Plan.svelte';
   import Zeile from './Zeile.svelte';
   import { beobachten, essen, filterAktiv, filterZuruecksetzen, finden, gefiltert, laden, vorschlagen } from './daten.svelte.js';
 
-  let { modul } = $props();
+  let { modul, pfad = '' } = $props();
 
   onMount(beobachten);
+
+  const planSeite = $derived(pfad.startsWith('plan'));
 
   const liste = $derived(gefiltert());
   const idee = $derived(essen.idee != null ? finden(essen.idee) : null);
@@ -31,6 +34,14 @@
   }
 </script>
 
+<div class="ws-tabs" role="tablist" aria-label={modul.name}>
+  <a class="ws-tab" role="tab" href="/essen" aria-selected={!planSeite}><Icon name="essen" />Gerichte</a>
+  <a class="ws-tab" role="tab" href="/essen/plan" aria-selected={planSeite}><Icon name="calendar" />Wochenplan</a>
+</div>
+
+{#if planSeite}
+  <Plan />
+{:else}
 <div class="hn-toolbar">
   <button class="ws-btn" onclick={wuerfeln} disabled={!liste.length}><Icon name="dice" />Was kochen wir?</button>
   <button class="ws-btn ws-btn--primary" onclick={() => (essen.formular = { gericht: null })}><Icon name="plus" />Neues Gericht</button>
@@ -103,6 +114,7 @@
       „Was kochen wir?“ schlägt Charlotte-Favoriten und Gerichte, die euch schmecken, öfter vor, kürzlich Gekochtes seltener.
     </p>
   {/if}
+{/if}
 {/if}
 
 <Detail />

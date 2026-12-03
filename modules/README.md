@@ -17,7 +17,7 @@ modules/<id>/
 | `id` | gleich dem Ordnernamen, nur `a–z` und `0–9`, beginnt mit Buchstabe |
 | `name` | Name in der Navigation |
 | `icon` | Icon aus `frontend/src/lib/kern/Icons.svelte` (ohne `i-`) |
-| `position` | Reihenfolge in der Navigation (klein = weiter vorn). Auf dem Handy passen 3 Module in die untere Leiste, weitere stehen unter „Mehr“ |
+| `position` | Reihenfolge in der Navigation (klein = weiter vorn). Auf dem Handy passen 4 Module in die untere Leiste, weitere stehen unter „Mehr“ |
 | `version` | Version des Moduls |
 | `aktiv` | Standard an/aus. Umschalten unter „Mehr“ speichert den Zustand in der Datenbank |
 | `stand` | `bereit` oder `geplant` (geplant = Platzhalterseite) |
@@ -28,7 +28,7 @@ modules/<id>/
 ## Regeln
 
 1. Eigene Tabellen mit Präfix `<id>_`. Die Migrationen werden beim Start geprüft: wer fremde Tabellen anlegt oder ändert, wird nicht geladen.
-2. Andere Module nur über den Kern: `hearth.modul_api` im Backend (`db`, `ich`, `person`, `personen`, `ereignisse`, `heute`, `jetzt`, `zeitzone`; für Hintergrund-Threads `db_pfad` + `verbinden`), `$kern` im Frontend.
+2. Andere Module nur über den Kern: `hearth.modul_api` im Backend (`db`, `ich`, `person`, `personen`, `ereignisse`, `anbieten`, `dienste`, `heute`, `jetzt`, `zeitzone`; für Hintergrund-Threads `db_pfad` + `verbinden`), `$kern` im Frontend.
 3. Ein Modul, das beim Laden scheitert, wird unter „Mehr“ als Fehler angezeigt. Der Rest läuft weiter.
 4. Ausgeschaltete Module: alle Routen unter `/api/<id>/` antworten mit 404, die Navigation blendet sie aus. Die Daten bleiben.
 
@@ -49,6 +49,32 @@ def eintraege(con=Depends(db)):
 def anlegen(person=Depends(ich), con=Depends(db)):   # ich = Profil aus Header X-Hearth-Person
     ...
 ```
+
+## Dienste: ein Modul fragt andere
+
+Ereignisse schieben etwas an alle, die zuhören. Braucht ein Modul Daten eines anderen, fragt es über einen **Dienst**. Das fragende Modul legt Namen und Antwort fest, die anbietenden Module liefern sie. Ausgeschaltete oder kaputte Module antworten nicht, ein Fehler eines Anbieters wird geloggt und übersprungen.
+
+```python
+# anbietendes Modul (z. B. essen)
+from hearth.modul_api import anbieten
+
+@anbieten("einkauf.zutaten")
+def geplante_zutaten(con, von, bis):          # con = Verbindung der Anfrage
+    return [{"name": "Mehl", "menge": "250 g", "quelle": "Pfannkuchen (Mi)"}]
+
+# fragendes Modul (z. B. einkauf)
+from hearth.modul_api import Dienstzugang, dienste
+
+@router.get("/vorschlaege")
+def vorschlaege(zugang: Dienstzugang = Depends(dienste)):
+    antworten = zugang.alle("einkauf.zutaten", von, bis)   # {modul_id: ergebnis}
+    zugang.gibt_es("einkauf.zutaten")                        # antwortet überhaupt jemand?
+```
+
+| Dienst | fragt | Antwort je Anbieter |
+| --- | --- | --- |
+| `einkauf.zutaten(von, bis)` | einkauf | `[{"name", "menge", "quelle"}]` Zutaten geplanter Gerichte (essen) |
+| `verteilung.beitraege(von, bis)` | verteilung | `[{"bereich", "icon", "person", "anzahl", "uebernommen"?}]` wer hat im Zeitraum was erledigt (haushalt, essen, einkauf) |
 
 ## Frontend-Beispiel
 
@@ -84,6 +110,6 @@ export default { Seite, Widget, Kennzahlen };
 </script>
 ```
 
-Bausteine aus `$kern`: `api`, `zustand`, `person`, `ichPerson`, `datum`, `Icon`, `Avatar`, `Leer`, `Sheet` (Bottom Sheet/Dialog, `bind:offen`), `toast(text, rueckgaengig?)` (Meldung unten, optional mit „Rückgängig“), `auffrischen(fn)`, `einmalGleichzeitig(fn)`, `uhr`. Vollständiges Beispiel: `modules/haushalt/`.
+Bausteine aus `$kern`: `api`, `zustand`, `person`, `ichPerson`, `datum`, `Icon`, `Avatar`, `Leer`, `Sheet` (Bottom Sheet/Dialog, `bind:offen`), `toast(text, rueckgaengig?)` (Meldung unten, optional mit „Rückgängig“), `auffrischen(fn)`, `einmalGleichzeitig(fn)`, `uhr`, `goto`, `replaceState` (aus SvelteKit, z. B. Abfrage-Parameter nach dem Auswerten entfernen). Vollständiges Beispiel: `modules/haushalt/`.
 
 Module-Frontends liegen außerhalb von `frontend/`. Sie importieren nur `svelte` und `$kern`, keine eigenen npm-Pakete.

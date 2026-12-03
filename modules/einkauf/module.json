@@ -1,0 +1,13 @@
+{
+  "id": "einkauf",
+  "name": "Einkauf",
+  "icon": "cart",
+  "position": 35,
+  "version": "1.0.0",
+  "aktiv": true,
+  "stand": "bereit",
+  "phase": 6,
+  "widget": false,
+  "widget_position": 35,
+  "beschreibung": "Gemeinsame Einkaufsliste, die sich auf allen Geräten nach wenigen Sekunden abgleicht; Zutaten aus dem Wochenplan mit einem Tipp übernehmen."
+}
