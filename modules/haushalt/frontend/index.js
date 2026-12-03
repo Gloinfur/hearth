@@ -1,5 +1,6 @@
-// Modul Haushalt: Seite (/haushalt, /haushalt/pflanzen) und Widget für „Heute“
+// Modul Haushalt: Seite (/haushalt, /haushalt/pflanzen), Widget und Kennzahlen „Überfällig“ / „Heute fällig“ für „Heute“
+import Kennzahlen from './Kennzahlen.svelte';
 import Seite from './Seite.svelte';
 import Widget from './Widget.svelte';
 
-export default { Seite, Widget };
+export default { Seite, Widget, Kennzahlen };

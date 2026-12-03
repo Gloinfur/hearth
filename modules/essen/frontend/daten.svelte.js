@@ -1,7 +1,7 @@
 // Gemeinsamer Zustand für Seite und Widget des Moduls Essen.
 // „zuletzt gekocht“ (tage_seit, gekocht_heute) und das Gewicht für den Zufallsvorschlag rechnet das Backend.
 
-import { api, datum, toast } from '$kern';
+import { api, auffrischen, datum, einmalGleichzeitig, toast } from '$kern';
 
 export const essen = $state({
   /** @type {any[]} */ gerichte: [],
@@ -17,7 +17,7 @@ export const essen = $state({
   beschaeftigt: false
 });
 
-export async function laden() {
+export const laden = einmalGleichzeitig(async () => {
   try {
     essen.gerichte = await api.get('essen/gerichte');
     essen.fehler = null;
@@ -26,15 +26,10 @@ export async function laden() {
   } finally {
     essen.geladen = true;
   }
-}
+});
 
-/** Lädt neu, sobald die App wieder sichtbar wird. Gibt Aufräumfunktion zurück. */
-export function beobachten() {
-  laden();
-  const sichtbar = () => document.visibilityState === 'visible' && laden();
-  document.addEventListener('visibilitychange', sichtbar);
-  return () => document.removeEventListener('visibilitychange', sichtbar);
-}
+/** Lädt jetzt und wieder, wenn die App sichtbar wird, alle 10 Minuten und nach Mitternacht. Gibt Aufräumfunktion zurück. */
+export const beobachten = () => auffrischen(laden);
 
 export const finden = (id) => essen.gerichte.find((g) => g.id === id) ?? null;
 

@@ -25,8 +25,8 @@
   const idee = $derived(ideeId != null ? finden(ideeId) : null);
 </script>
 
-<!-- order: wie im Entwurf unter den Haushalt-Kacheln, obwohl Essen in der Navigation vor Haushalt steht (Reihenfolge der Widgets regelt Phase 5) -->
-<section class="hn-section hn-span" style="order: 90">
+<!-- Reihenfolge auf „Heute“: module.json "widget_position" (wie im Entwurf unter Haushalt und Kalender), je Gerät änderbar -->
+<section class="hn-section hn-span">
   <div class="hn-section__head">
     <h2><Icon name="essen" />{heute ? 'Heute gekocht' : 'Essensidee'}</h2>
     <a class="ws-btn ws-btn--ghost ws-btn--sm hn-more" href="/essen">Alle Gerichte<Icon name="chevron" /></a>

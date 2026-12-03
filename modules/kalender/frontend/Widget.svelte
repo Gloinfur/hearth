@@ -1,53 +1,24 @@
 <script>
   // Kacheln für „Heute“: Termine von heute und morgen, Geburtstage der nächsten 14 Tage (wie im Entwurf)
   import { onMount } from 'svelte';
-  import { api, datum, Icon } from '$kern';
+  import { datum, Icon, uhr } from '$kern';
   import Detail from './Detail.svelte';
   import Termin from './Termin.svelte';
-  import { alsDatum, kal, tage, zeitraumLaden } from './daten.svelte.js';
+  import { alsDatum, heute, heuteBeobachten, kal, tage } from './daten.svelte.js';
 
   let { modul } = $props();
 
-  let termine = $state([]);
-  let geburtstage = $state(null); // null = (noch) kein Geburtstagskalender
-  let geladen = $state(false);
-  let fehler = $state(null);
-  let zeitpunkt = null;
+  onMount(heuteBeobachten);
 
-  async function laden(versuch = 0) {
-    const von = datum.heute();
-    try {
-      const [r, g] = await Promise.all([zeitraumLaden(von, datum.plusTage(von, 1)), api.get('kalender/geburtstage?tage=14')]);
-      // Kalenderliste teilen, damit Farben und Namen im Detail stimmen
-      kal.kalender = r.kalender;
-      termine = r.termine;
-      geburtstage = g.kalender.length ? g.geburtstage : null;
-      fehler = null;
-      clearTimeout(zeitpunkt);
-      if (versuch < 3 && r.kalender.some((k) => k.laeuft)) zeitpunkt = setTimeout(() => laden(versuch + 1), 4000);
-    } catch (e) {
-      fehler = e.message;
-    } finally {
-      geladen = true;
-    }
-  }
-
-  onMount(() => {
-    laden();
-    const sichtbar = () => document.visibilityState === 'visible' && laden();
-    document.addEventListener('visibilitychange', sichtbar);
-    return () => {
-      document.removeEventListener('visibilitychange', sichtbar);
-      clearTimeout(zeitpunkt);
-    };
-  });
-
-  const zwei = $derived(tage(datum.heute(), 2, termine, kal.aus));
+  const geladen = $derived(heute.geladen);
+  const fehler = $derived(heute.fehler);
+  const geburtstage = $derived(heute.geburtstage);
+  const zwei = $derived(tage(datum.ausIso(uhr.tag), 2, heute.termine, kal.aus));
   const keineKalender = $derived(geladen && !fehler && kal.kalender.length === 0);
   const kaputt = $derived(kal.kalender.filter((k) => k.fehler));
 </script>
 
-<section class="hn-section" style="order: 50">
+<section class="hn-section">
   <div class="hn-section__head">
     <h2><Icon name="calendar" />Termine</h2>
     <a class="ws-btn ws-btn--ghost ws-btn--sm hn-more" href="/kalender">Kalender<Icon name="chevron" /></a>
@@ -82,7 +53,7 @@
 </section>
 
 {#if geburtstage}
-  <section class="hn-section" style="order: 51">
+  <section class="hn-section">
     <div class="hn-section__head">
       <h2><Icon name="gift" />Geburtstage</h2>
       <span class="ws-subtle hn-more">nächste 14 Tage</span>

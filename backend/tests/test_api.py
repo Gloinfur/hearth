@@ -47,7 +47,7 @@ class Api(unittest.TestCase):
         module = tmp / "modules"
         _modul(module, "beispiel", BEISPIEL_BACKEND, "CREATE TABLE beispiel_eintrag (id INTEGER PRIMARY KEY, text TEXT);", position=10)
         _modul(module, "frech", "from fastapi import APIRouter\nrouter = APIRouter()\n", "CREATE TABLE kern_frech (x);")
-        _modul(module, "geplant", stand="geplant", position=50)
+        _modul(module, "geplant", stand="geplant", position=50, widget_position=5)
         static = tmp / "static"
         (static / "_app" / "immutable").mkdir(parents=True)
         (static / "index.html").write_text("<!doctype html><title>Hearth</title>", encoding="utf-8")
@@ -71,6 +71,9 @@ class Api(unittest.TestCase):
         self.assertFalse(m["frech"]["aktiv"])
         self.assertIn("kern_frech", m["frech"]["fehler"])
         self.assertEqual(m["geplant"]["stand"], "geplant")
+        # Reihenfolge auf „Heute“: ohne Angabe wie die Navigation, sonst widget_position
+        self.assertEqual(m["beispiel"]["widget_position"], 10)
+        self.assertEqual(m["geplant"]["widget_position"], 5)
 
     def test_modul_route_und_profil(self):
         self.assertEqual(self.client.get("/api/beispiel/eintraege").json(), [])

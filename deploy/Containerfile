@@ -11,6 +11,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     TZ=Europe/Berlin \
     HEARTH_TZ=Europe/Berlin \
     HEARTH_DATA_DIR=/data \
+    HEARTH_SICHERUNG_DIR=/sicherung \
     HEARTH_MODULES_DIR=/app/modules \
     HEARTH_STATIC_DIR=/app/static
 
@@ -22,7 +23,7 @@ COPY backend/hearth ./hearth
 COPY modules ./modules
 COPY frontend/build ./static
 
-VOLUME /data
+VOLUME /data /sicherung
 EXPOSE 8091
 
 # Ein Worker reicht für eine Familie und schont den 1-GB-Pi

@@ -2,10 +2,11 @@
 
 Vertrag eines Moduls (Ordner ``modules/<id>/``)::
 
-    module.json                  Pflicht. id, name, icon, position, version, aktiv, stand, beschreibung, widget
+    module.json                  Pflicht. id, name, icon, position, version, aktiv, stand, beschreibung, widget,
+                                 widget_position
     backend/__init__.py          optional. Stellt ``router`` bereit (FastAPI APIRouter, Pfade relativ)
     backend/migrations/*.sql     optional. NNN_name.sql, nur Tabellen mit Präfix ``<id>_``
-    frontend/index.js            optional. Seite und Widget fürs Frontend (siehe frontend/README)
+    frontend/index.js            optional. Seite, Widget und Kennzahlen fürs Frontend (siehe modules/README.md)
 
 Ein Modul, das beim Laden scheitert, wird mit ``fehler`` markiert und nicht eingehängt.
 Die übrigen Module und der Kern laufen weiter.
@@ -41,6 +42,7 @@ class Modul:
     stand: str = "bereit"
     beschreibung: str = ""
     widget: bool = False
+    widget_position: int | None = None  # Reihenfolge auf „Heute“ (None = wie position)
     ordner: Path | None = None
     router: Any = None
     fehler: str | None = None
@@ -60,6 +62,7 @@ class Modul:
             "stand": self.stand,
             "beschreibung": self.beschreibung,
             "widget": self.widget,
+            "widget_position": self.position if self.widget_position is None else self.widget_position,
             "aktiv": aktiv and self.fehler is None,
             "eingeschaltet": aktiv,
             "fehler": self.fehler,
@@ -80,7 +83,7 @@ def _manifest_lesen(ordner: Path) -> Modul:
     stand = daten.get("stand", "bereit")
     if stand not in STAENDE:
         raise ValueError(f"stand muss eins von {sorted(STAENDE)} sein")
-    bekannt = {"id", "name", "icon", "position", "version", "aktiv", "stand", "beschreibung", "widget"}
+    bekannt = {"id", "name", "icon", "position", "version", "aktiv", "stand", "beschreibung", "widget", "widget_position"}
     return Modul(
         id=mid,
         name=daten["name"].strip(),
@@ -91,6 +94,7 @@ def _manifest_lesen(ordner: Path) -> Modul:
         stand=stand,
         beschreibung=str(daten.get("beschreibung", "")),
         widget=bool(daten.get("widget", False)),
+        widget_position=int(daten["widget_position"]) if "widget_position" in daten else None,
         ordner=ordner,
         extra={k: v for k, v in daten.items() if k not in bekannt},
     )

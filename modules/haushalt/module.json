@@ -3,10 +3,11 @@
   "name": "Haushalt",
   "icon": "broom",
   "position": 40,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "aktiv": true,
   "stand": "bereit",
   "phase": 2,
   "widget": true,
+  "widget_position": 10,
   "beschreibung": "Wiederkehrende Aufgaben je Raum und Pflanzen je Standort, abhaken setzt den nächsten Termin."
 }

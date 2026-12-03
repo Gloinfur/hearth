@@ -23,17 +23,25 @@ class Einstellungen:
     module_dir: Path
     static_dir: Path
     zeitzone: str
+    # Ordner der nächtlichen Sicherungen (None = <daten_dir>/sicherung); auf dem Pi /opt/hearth/sicherung
+    sicherung_dir: Path | None = None
 
     @property
     def db_pfad(self) -> Path:
         return self.daten_dir / "hearth.db"
 
+    @property
+    def sicherung_pfad(self) -> Path:
+        return self.sicherung_dir or self.daten_dir / "sicherung"
+
 
 def laden() -> Einstellungen:
     env = os.environ.get
+    sicherung = env("HEARTH_SICHERUNG_DIR")
     return Einstellungen(
         daten_dir=Path(env("HEARTH_DATA_DIR", str(_PROJEKT / "daten"))),
         module_dir=Path(env("HEARTH_MODULES_DIR", str(_PROJEKT / "modules"))),
         static_dir=Path(env("HEARTH_STATIC_DIR", str(_PROJEKT / "frontend" / "build"))),
         zeitzone=env("HEARTH_TZ", "Europe/Berlin"),
+        sicherung_dir=Path(sicherung) if sicherung else None,
     )

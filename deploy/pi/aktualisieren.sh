@@ -45,6 +45,7 @@ fi
 podman create --name hearth \
   --publish "$PORT:8091" \
   --volume "$DATEN:/data" \
+  --volume "$SICHERUNG:/sicherung" \
   --env-file "$ENVDATEI" \
   --label "hearth.version=$VERSION" \
   "${SPEICHER[@]}" \

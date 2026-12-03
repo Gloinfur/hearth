@@ -6,6 +6,12 @@ export function heute() {
   return d;
 }
 
+/** "2026-12-08" → Date (lokale Mitternacht) */
+export function ausIso(text) {
+  const [j, m, t] = text.slice(0, 10).split('-').map(Number);
+  return new Date(j, m - 1, t);
+}
+
 export function plusTage(d, n) {
   const x = new Date(d);
   x.setDate(x.getDate() + n);

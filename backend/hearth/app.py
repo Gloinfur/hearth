@@ -8,13 +8,13 @@ Start lokal (aus ``backend/``)::
 from __future__ import annotations
 
 import logging
-from contextlib import closing
+from contextlib import asynccontextmanager, closing
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
-from . import VERSION, config, db, kern
+from . import VERSION, config, db, kern, sicherung
 from .kern.api import router as kern_router
 from .registry import Modul, module_finden
 
@@ -80,12 +80,24 @@ def create_app(einst: config.Einstellungen | None = None) -> FastAPI:
     module = module_finden(einst.module_dir)
     _datenbank_vorbereiten(einst, module)
 
+    planer = sicherung.Planer(einst.db_pfad, einst.sicherung_pfad)
+
+    @asynccontextmanager
+    async def lebenszeit(_app: FastAPI):
+        # Nächtliche Sicherung nur im laufenden Server (nicht in Tests ohne Lebenszeit)
+        planer.starten()
+        try:
+            yield
+        finally:
+            planer.stoppen()
+
     app = FastAPI(
         title="Hearth",
         version=VERSION,
         docs_url="/api/docs",
         redoc_url=None,
         openapi_url="/api/openapi.json",
+        lifespan=lebenszeit,
     )
     app.state.einstellungen = einst
     app.state.module = module

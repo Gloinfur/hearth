@@ -3,10 +3,11 @@
   "name": "Kalender",
   "icon": "calendar",
   "position": 20,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "aktiv": true,
   "stand": "bereit",
   "phase": 4,
   "widget": true,
+  "widget_position": 20,
   "beschreibung": "Termine aus beliebig vielen Google-Kalendern (Familie, Jan, Julia …) in einer Ansicht und die nächsten Geburtstage, nur lesen über die privaten iCal-Adressen."
 }

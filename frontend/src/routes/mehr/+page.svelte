@@ -1,6 +1,17 @@
 <script>
   import { onMount } from 'svelte';
   import { api, Avatar, Icon, ichPerson, themeSetzen, zustand } from '$kern';
+  import {
+    heuteAngepasst,
+    heuteZuruecksetzen,
+    widgetModule,
+    widgetSichtbar,
+    widgetUmschalten,
+    widgetVerschieben
+  } from '$kern/heute.svelte.js';
+  import Sicherung from '$kern/Sicherung.svelte';
+
+  const heuteModule = $derived(widgetModule(zustand.module));
 
   let status = $state(null);
   let meldung = $state(null);
@@ -52,6 +63,46 @@
       <button type="button" aria-pressed={zustand.theme === 'light'} onclick={() => themeSetzen('light')}>Hell</button>
     </div>
   </section>
+
+  <section class="hn-section" id="heute">
+    <div class="hn-section__head">
+      <h2>Heute anpassen</h2>
+      {#if heuteAngepasst()}
+        <button class="ws-btn ws-btn--ghost ws-btn--sm hn-more" onclick={heuteZuruecksetzen}><Icon name="undo" />Zurücksetzen</button>
+      {/if}
+    </div>
+    <div class="ws-list">
+      {#each heuteModule as m, i (m.id)}
+        {@const an = widgetSichtbar(m.id)}
+        <div class="ws-list-item ws-list-item--plain" data-done={!an}>
+          <span class="ws-avatar ws-avatar--neutral"><Icon name={m.icon} /></span>
+          <span class="ws-list-item__body" style="cursor: default">
+            <span class="ws-list-item__title">{m.name}</span>
+            <span class="ws-list-item__meta">{an ? `Platz ${i + 1}` : 'ausgeblendet'}</span>
+          </span>
+          <span class="ws-list-item__side hn-heute-knoepfe">
+            <button class="ws-btn ws-btn--ghost ws-btn--icon" aria-label="{m.name} nach oben" disabled={i === 0} onclick={() => widgetVerschieben(m.id, -1)}
+              ><Icon name="arrow-up" /></button
+            >
+            <button
+              class="ws-btn ws-btn--ghost ws-btn--icon"
+              aria-label="{m.name} nach unten"
+              disabled={i === heuteModule.length - 1}
+              onclick={() => widgetVerschieben(m.id, 1)}><Icon name="arrow-down" /></button
+            >
+            <button class="ws-btn ws-btn--icon" aria-pressed={an} aria-label="{m.name} auf „Heute“ {an ? 'ausblenden' : 'einblenden'}" onclick={() => widgetUmschalten(m.id)}
+              ><Icon name={an ? 'eye' : 'eye-off'} /></button
+            >
+          </span>
+        </div>
+      {:else}
+        <div class="ws-empty ws-empty--inline"><Icon name="sun" /><div class="ws-empty__title">Kein eingeschaltetes Modul hat einen Heute-Abschnitt.</div></div>
+      {/each}
+    </div>
+    <p class="ws-subtle">Reihenfolge und Ausblenden gelten nur für dieses Gerät. Die Kennzahlen oben auf „Heute“ folgen der Reihenfolge.</p>
+  </section>
+
+  <Sicherung />
 
   <section class="hn-section">
     <div class="hn-section__head"><h2>Module</h2><span class="ws-count">{zustand.module.length}</span></div>

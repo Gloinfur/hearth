@@ -7,7 +7,7 @@ modules/<id>/
   module.json                 Pflicht
   backend/__init__.py         optional: FastAPI-Router (Variable `router`)
   backend/migrations/NNN_*.sql optional: eigene Tabellen, Präfix <id>_
-  frontend/index.js           optional: { Seite, Widget } als Svelte-Komponenten
+  frontend/index.js           optional: { Seite, Widget, Kennzahlen } als Svelte-Komponenten
 ```
 
 ## module.json
@@ -22,6 +22,7 @@ modules/<id>/
 | `aktiv` | Standard an/aus. Umschalten unter „Mehr“ speichert den Zustand in der Datenbank |
 | `stand` | `bereit` oder `geplant` (geplant = Platzhalterseite) |
 | `widget` | `true`, wenn das Frontend ein Widget für „Heute“ hat |
+| `widget_position` | Reihenfolge der Widgets auf „Heute“ (ohne Angabe wie `position`). Jedes Gerät kann sie unter „Mehr › Heute anpassen“ ändern und Widgets ausblenden |
 | `beschreibung` | ein Satz, erscheint auf der Platzhalterseite und unter „Mehr“ |
 
 ## Regeln
@@ -53,10 +54,25 @@ def anlegen(person=Depends(ich), con=Depends(db)):   # ich = Profil aus Header X
 
 ```js
 // modules/beispiel/frontend/index.js
-import Seite from './Seite.svelte';   // Props: { modul, pfad }
-import Widget from './Widget.svelte'; // Props: { modul }
-export default { Seite, Widget };
+import Seite from './Seite.svelte';           // Props: { modul, pfad }
+import Widget from './Widget.svelte';         // Props: { modul }, ein oder mehrere <section class="hn-section"> (hn-span = volle Breite)
+import Kennzahlen from './Kennzahlen.svelte'; // Props: { modul }, optional: Kacheln für die Leiste oben auf „Heute“
+export default { Seite, Widget, Kennzahlen };
 ```
+
+**Kennzahlen** rendern eine oder mehrere Kacheln direkt (ohne Hülle), jede als Link zum Modul:
+
+```svelte
+<a class="ws-card ws-metric hn-kennzahl" href="/{modul.id}" aria-label="Offen: {n}">
+  <span class="ws-metric__label"><Icon name="alert" />Offen</span>
+  <span class="ws-metric__value">{n}</span>
+  <span class="ws-metric__delta">kurzer Zusatz</span>
+</a>
+```
+
+`hn-kennzahl--danger` / `hn-kennzahl--info` färben Zahl und Icon (nur, wenn es etwas zu tun gibt). Widget und Kennzahlen teilen sich die Daten des Moduls; damit sie nicht doppelt laden, die Ladefunktion mit `einmalGleichzeitig` umhüllen.
+
+**Aktuell bleiben:** `onMount(() => auffrischen(laden))` statt eigener `visibilitychange`-Abfragen. Der Kern ruft `laden` sofort, wenn die App wieder sichtbar wird, alle 10 Minuten (Wandtablet) und nach Mitternacht. `uhr.tag` (heute als `JJJJ-MM-TT`) ändert sich um Mitternacht, `uhr.stand` bei jedem Auffrischen.
 
 ```svelte
 <!-- modules/beispiel/frontend/Seite.svelte -->
@@ -68,6 +84,6 @@ export default { Seite, Widget };
 </script>
 ```
 
-Bausteine aus `$kern`: `api`, `zustand`, `person`, `ichPerson`, `datum`, `Icon`, `Avatar`, `Leer`, `Sheet` (Bottom Sheet/Dialog, `bind:offen`), `toast(text, rueckgaengig?)` (Meldung unten, optional mit „Rückgängig“). Vollständiges Beispiel: `modules/haushalt/`.
+Bausteine aus `$kern`: `api`, `zustand`, `person`, `ichPerson`, `datum`, `Icon`, `Avatar`, `Leer`, `Sheet` (Bottom Sheet/Dialog, `bind:offen`), `toast(text, rueckgaengig?)` (Meldung unten, optional mit „Rückgängig“), `auffrischen(fn)`, `einmalGleichzeitig(fn)`, `uhr`. Vollständiges Beispiel: `modules/haushalt/`.
 
 Module-Frontends liegen außerhalb von `frontend/`. Sie importieren nur `svelte` und `$kern`, keine eigenen npm-Pakete.

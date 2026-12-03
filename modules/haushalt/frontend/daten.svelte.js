@@ -1,7 +1,7 @@
 // Gemeinsamer Zustand für Seite und Widget des Moduls Haushalt.
 // Fälligkeit (faellig_am, tage_bis, erledigt_heute) rechnet das Backend, damit alle Geräte denselben „heute“ haben.
 
-import { api, datum, toast } from '$kern';
+import { api, auffrischen, datum, einmalGleichzeitig, toast } from '$kern';
 
 export const PFAD = { aufgabe: 'aufgaben', pflanze: 'pflanzen' };
 const SCHLUESSEL_NUR_MEINE = 'hearth-haushalt-nur-meine';
@@ -36,7 +36,8 @@ export function nurMeineSetzen(wert) {
   }
 }
 
-export async function laden() {
+/** Aufgaben und Pflanzen holen. Seite, Widget und Kennzahlen teilen sich eine laufende Anfrage. */
+export const laden = einmalGleichzeitig(async () => {
   try {
     const [aufgaben, pflanzen] = await Promise.all([api.get('haushalt/aufgaben'), api.get('haushalt/pflanzen')]);
     haushalt.aufgaben = aufgaben;
@@ -47,15 +48,10 @@ export async function laden() {
   } finally {
     haushalt.geladen = true;
   }
-}
+});
 
-/** Lädt neu, sobald die App wieder sichtbar wird (anderes Gerät hat abgehakt, neuer Tag). Gibt Aufräumfunktion zurück. */
-export function beobachten() {
-  laden();
-  const sichtbar = () => document.visibilityState === 'visible' && laden();
-  document.addEventListener('visibilitychange', sichtbar);
-  return () => document.removeEventListener('visibilitychange', sichtbar);
-}
+/** Lädt jetzt und wieder, wenn die App sichtbar wird, alle 10 Minuten und nach Mitternacht. Gibt Aufräumfunktion zurück. */
+export const beobachten = () => auffrischen(laden);
 
 export const liste = (typ) => (typ === 'pflanze' ? haushalt.pflanzen : haushalt.aufgaben);
 export const finden = (typ, id) => liste(typ).find((e) => e.id === id) ?? null;

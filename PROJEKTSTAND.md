@@ -6,10 +6,10 @@
 
 | | |
 | --- | --- |
-| **Status** | Phase 4 (Kalender + Geburtstage) abgeschlossen: Hearth 0.4.0 läuft auf dem Pi, die Kalender funktionieren mit den echten iCal-Adressen. Nächstes: Phase 5 |
+| **Status** | Phase 5 (Heute-Seite, Feinschliff, Backup) umgesetzt: Hearth 0.5.0 lokal getestet, **noch nicht auf dem Pi**. Auf dem Pi läuft 0.4.0 |
 | **Ordner** | `D:\99_claude-workspace\projects\hearth` (eigenes Git-Repo, lokal, ohne Remote) |
 | **Design System** | Werkstatt als Submodul `vendor/styleguides`, Tag `werkstatt-v1.1.0` |
-| **Zuletzt aktualisiert** | 2026-12-02 |
+| **Zuletzt aktualisiert** | 2026-12-03 |
 
 ---
 
@@ -263,6 +263,21 @@ Gerichte umgesetzt in Phase 3 (`modules/essen/backend/migrations/001_essen.sql`)
 | K9 | Einzeltermine, die mehr als 400 Tage zurückliegen, werden nicht gespeichert; eine Abfrage umfasst höchstens 62 Tage | Speicher auf dem Pi; ältere Wochen braucht man selten |
 | K10 | Kern erweitert: `modul_api` um `db_pfad`, `verbinden` (für Hintergrund-Abruf) und `zeitzone`; Icons Pfeil links, Ort, Wiederholung; Agenda-Eintrag als Knopf (`hn-termin` in `app.css`) | Für Werkstatt v1.1.1 vormerken: anklickbarer Agenda-Eintrag |
 
+### 7.5 Annahmen aus Phase 5 (2026-12-03, von Claude ohne Rückfrage getroffen, bitte bestätigen oder ändern)
+
+| Nr. | Annahme | Warum |
+| --- | --- | --- |
+| T1 | Kennzahlen-Leiste oben auf „Heute“ wie im Entwurf: **Überfällig** und **Heute fällig** (Aufgaben und Pflanzen zusammen, heute Erledigtes zählt nicht), **Termine** heute (nur eingeblendete Kalender, K5). Zahl rot bzw. blau nur, wenn es etwas zu tun gibt, sonst neutral. Zusatzzeile: „davon N deine“ (nur Aufgaben, Pflanzen gehören allen), beim Kalender „nächster 14:30“, „keine weiteren“, „morgen N“ oder „freier Tag“. Antippen öffnet das Modul | Freigegebener Entwurf (H9); Zusatzzeile hilft beim schnellen Blick |
+| T2 | Kennzahlen sind ein optionaler Baustein im Modulvertrag (`Kennzahlen` in `frontend/index.js`), der Kern sammelt sie nur ein. Haushalt liefert zwei Kacheln, Kalender eine, Essen keine | Regel 5 aus 2.3: „Heute“ setzt sich aus Bausteinen der Module zusammen, der Kern kennt keine Modultabellen |
+| T3 | Reihenfolge der Widgets: neues Feld `widget_position` in `module.json` (Haushalt 10, Kalender 20, Essen 30 = Entwurf), unabhängig von der Navigation. Je Gerät änderbar unter **Mehr › Heute anpassen** (hoch, runter, ausblenden, zurücksetzen), gespeichert im Browser wie „Nur meine“ (H6), nicht je Profil. Ausgeblendete Widgets lassen die Kennzahlen stehen | Wandtablet und Handy wollen oft Verschiedenes; ersetzt die festen `order`-Werte aus Phase 3/4 |
+| T4 | Auffrischen zentral im Kern (`auffrischen(laden)`): neu laden, wenn die App wieder sichtbar wird, **alle 10 Minuten, solange sie sichtbar ist**, und kurz nach Mitternacht. Widget und Kennzahlen teilen sich eine Anfrage. Kein eigener Kiosk-Modus | Ein Tablet an der Wand zeigte sonst morgens noch den Vortag; Kalenderabruf bleibt durch K2 auf alle 15 Minuten begrenzt |
+| T5 | Begrüßung nach Tageszeit: bis 11 Uhr „Guten Morgen“, ab 18 Uhr „Guten Abend“, sonst „Hallo“ | Feinschliff |
+| T6 | Nächtliche Sicherung **im Backend selbst** (Thread prüft alle 15 Minuten, ab 3 Uhr, holt verpasste nach) statt cron oder systemd-Timer: SQLite-Online-Backup (konsistent bei laufender App), `integrity_check`, gzip → `/opt/hearth/sicherung/hearth-JJJJ-MM-TT.db.gz`. Aufbewahrung 14 Tage + von jedem der letzten 12 Monate die erste | Keine Einrichtung auf dem Pi nötig, läuft mit dem Container; Monatssicherungen helfen, wenn ein Fehler lange unbemerkt bleibt |
+| T7 | Kopie außerhalb der SD-Karte: in der App „Neueste herunterladen“ unter **Mehr › Datensicherung**, Erinnerung nach 30 Tagen ohne Download, dazu `deploy/sicherung_holen.ps1` für die Windows-Aufgabenplanung. Kein NAS eingeplant, weil keins bekannt ist | Gegen Ausfall der SD-Karte hilft nur eine zweite Kopie woanders |
+| T8 | Zurückspielen nur per Skript auf dem Pi (`deploy/pi/zuruecksichern.sh`, sichert vorher den aktuellen Stand), nicht per Knopf in der App | Ein Fehltipp auf dem Handy darf nicht die Daten überschreiben |
+| T9 | Sicherung enthält die ganze Datenbank inkl. Kalender-Zwischenspeicher (gepackt klein); Download ist wie die übrige API ohne Passwort, nur im Heimnetz | Einfach und vollständig; Schutz nach außen wie in V1 entschieden |
+| T10 | Kern neu: `auffrischen`, `einmalGleichzeitig`, `uhr`, `datum.ausIso` in `$kern`; Icons Pfeil hoch/runter, Auge, Download, Datenbank; `hn-metrics`, `hn-kennzahl`, `hn-widget` in `app.css` | Für Werkstatt v1.1.1 vormerken: Kennzahl-Kachel als Link mit Statusfarbe |
+
 ## 8. Offene Fragen
 
 - [x] Variante A (FastAPI) oder B (PocketBase)? → **A, entschieden 2026-11-30**
@@ -285,7 +300,7 @@ Gerichte umgesetzt in Phase 3 (`modules/essen/backend/migrations/001_essen.sql`)
 | 2 | Modul Haushalt (Aufgaben + Pflanzen) – geringste Abhängigkeiten, schneller Nutzen | erledigt (2026-12-01), läuft auf dem Pi |
 | 3 | Modul Gerichte | erledigt (2026-12-01), läuft auf dem Pi |
 | 4 | Modul Kalender + Geburtstage (Google) | erledigt (2026-12-02), läuft auf dem Pi |
-| 5 | „Heute“-Seite mit Widgets, Feinschliff, Backup | – |
+| 5 | „Heute“-Seite mit Widgets, Feinschliff, Backup | umgesetzt (2026-12-03), 0.5.0 noch nicht auf dem Pi |
 | 6+ | Erweiterungen (Einkaufsliste, Essensplan, Benachrichtigungen …) | – |
 
 ---
@@ -326,10 +341,13 @@ Gerichte umgesetzt in Phase 3 (`modules/essen/backend/migrations/001_essen.sql`)
 
 - **2026-12-03** – Jan hat die iCal-Adressen in `/opt/hearth/hearth.env` eingetragen und **0.4.0 auf den Pi aufgespielt**; Rückmeldung: funktioniert mit den Kalendern. Phase 4 abgeschlossen.
 
+- **2026-12-03** – Phase 5 umgesetzt (Annahmen T1–T10 in 7.5), Version **0.5.0**, Module Haushalt, Kalender und Essen je 1.1.0. **Heute:** Kennzahlen-Leiste (Überfällig, Heute fällig, Termine) als neuer optionaler Baustein `Kennzahlen` im Modulvertrag; Reihenfolge der Widgets über `widget_position` in `module.json`, je Gerät unter „Mehr › Heute anpassen“ verschiebbar und ausblendbar; feste `order`-Werte entfernt. **Feinschliff:** zentrales Auffrischen im Kern (sichtbar, alle 10 Minuten, nach Mitternacht) ersetzt die `visibilitychange`-Abfragen der Module, Widget und Kennzahlen teilen sich eine Anfrage; Kalender-Daten für „Heute“ in `daten.svelte.js` geteilt; Geburtstage werden nachgeladen, wenn beim ersten Blick der Abruf noch läuft (vorher blieb der Abschnitt bis zum nächsten Öffnen leer); Begrüßung nach Tageszeit. **Backup:** `backend/hearth/sicherung.py` (nächtlich ab 3 Uhr, Online-Backup + Prüfung + gzip, 14 Tage + 12 Monate), API `GET/POST /api/kern/sicherungen`, `GET /api/kern/sicherungen/{name|neueste}`, „Mehr › Datensicherung“ (Stand, Fehler, jetzt sichern, herunterladen, Erinnerung nach 30 Tagen), Container bekommt `/opt/hearth/sicherung` als `/sicherung`, neu `deploy/pi/zuruecksichern.sh` und `deploy/sicherung_holen.ps1`; Doku `INSTALLATION.md` 5b, `modules/README.md`. **Getestet:** 76 Backend-Tests grün (9 neu: Sicherung vollständig trotz offenem WAL, Ersetzen am selben Tag, Aufbewahrung über 15 Monate, fremde Dateien bleiben, Fälligkeit ab 3 Uhr, nur gültige Namen, API mit Download und Fehlerstatus); Frontend-Build ohne Warnungen; im Browser lokal mit Testdaten und zwei Testkalendern geprüft (Desktop und Handy: Kennzahlen inkl. Abhaken, Umordnen, Ausblenden mit Hinweis, Sicherung jetzt/automatisch nach Start, Auffrischen lädt jedes Modul genau einmal; keine Konsolenfehler); `sicherung_holen.ps1` gegen den lokalen Server geprüft. **Nicht getestet:** auf dem Pi (Container mit zweitem Volume, `zuruecksichern.sh`), echtes Verhalten über Mitternacht.
+
 ## 11. Nächster Schritt
 
-1. **Jan:** Bei Gelegenheit prüfen, ob das Alter bei den Geburtstagen stimmt (K7); falls nicht, Jahreszahl in den Titel schreiben oder melden.
-2. **Jan:** Annahmen K1–K10 (7.4), G1–G10 (7.3), H1–H10 (7.2) und P1–P12 (7.1) bestätigen oder ändern.
-3. **Jan:** Nach ein paar Tagen Speicher auf dem Pi ansehen (`free -h`, `podman stats --no-stream` als `hearth`).
-4. **Werkstatt v1.1.1:** Tab-Markierung `bottom: 0` statt `-1px`; mehrzeiliges Textfeld (`hn-textarea`), Umschalter in Bernstein (`hn-fav`) und anklickbarer Agenda-Eintrag (`hn-termin`) übernehmen (stehen bisher nur in Hearths `app.css`).
-5. **Phase 5:** „Heute“-Seite mit Kennzahlen-Leiste (Überfällig, Heute fällig, Termine), Reihenfolge der Widgets, Feinschliff, Backup-Konzept.
+1. **Jan:** 0.5.0 aufspielen (`./deploy/aufspielen.sh`), danach unter „Mehr › Datensicherung“ einmal „Jetzt sichern“ und „Neueste herunterladen“ probieren. Optional `deploy/sicherung_holen.ps1` in der Windows-Aufgabenplanung eintragen (`INSTALLATION.md` 5b).
+2. **Jan:** Bei Gelegenheit prüfen, ob das Alter bei den Geburtstagen stimmt (K7); falls nicht, Jahreszahl in den Titel schreiben oder melden.
+3. **Jan:** Annahmen T1–T10 (7.5), K1–K10 (7.4), G1–G10 (7.3), H1–H10 (7.2) und P1–P12 (7.1) bestätigen oder ändern.
+4. **Jan:** Nach ein paar Tagen Speicher auf dem Pi ansehen (`free -h`, `podman stats --no-stream` als `hearth`) und ob jede Nacht eine Sicherung entsteht.
+5. **Werkstatt v1.1.1:** Tab-Markierung `bottom: 0` statt `-1px`; mehrzeiliges Textfeld (`hn-textarea`), Umschalter in Bernstein (`hn-fav`), anklickbarer Agenda-Eintrag (`hn-termin`) und Kennzahl-Kachel als Link mit Statusfarbe (`hn-kennzahl`) übernehmen (stehen bisher nur in Hearths `app.css`).
+6. **Phase 6+:** Erweiterungen auswählen (Einkaufsliste aus Zutaten, Wochen-Essensplan, Müllabfuhr, Benachrichtigungen erst mit HTTPS).

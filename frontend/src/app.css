@@ -36,13 +36,31 @@ h1, h2, h3, p { margin: 0; }
 .hn-grid { display: grid; gap: var(--space-4); }
 @media (min-width: 900px) {
   .hn-grid--heute { grid-template-columns: 1fr 1fr; gap: var(--space-6); align-items: start; }
-  .hn-grid--heute > .hn-span { grid-column: 1 / -1; }
+  .hn-grid--heute > .hn-span, .hn-grid--heute > .hn-widget > .hn-span { grid-column: 1 / -1; }
 }
 .hn-section { display: flex; flex-direction: column; gap: var(--space-2); }
 .hn-section__head { display: flex; align-items: center; gap: var(--space-2); min-height: 32px; }
 .hn-section__head h2 { font: 600 15px/22px var(--font-sans); display: flex; align-items: center; gap: var(--space-2); }
 .hn-section__head h2 .ws-icon { width: 20px; height: 20px; color: var(--ink-muted); }
 .hn-section__head .hn-more { margin-left: auto; }
+
+/* ---------- Heute: Kennzahlen-Leiste und Widgets ---------- */
+/* Kennzahlen-Leiste (Werkstatt ws-metric, kompakt, wie im Entwurf). Jede Kachel ist ein Link zum Modul. */
+.hn-metrics { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-2); }
+.hn-metrics .ws-card { padding: var(--space-3); text-decoration: none; color: inherit; }
+.hn-metrics a.ws-card:hover { background: var(--surface-2); }
+.hn-metrics .ws-metric__label { justify-content: flex-start; gap: var(--space-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hn-metrics .ws-metric__label .ws-icon { width: 14px; height: 14px; flex: none; }
+.hn-metrics .ws-metric__delta { color: var(--ink-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.hn-kennzahl--danger .ws-metric__value, .hn-kennzahl--danger .ws-metric__label .ws-icon { color: var(--danger); }
+.hn-kennzahl--info .ws-metric__value, .hn-kennzahl--info .ws-metric__label .ws-icon { color: var(--info); }
+@media (max-width: 380px) { .hn-metrics .ws-metric__value { font-size: 24px; line-height: 28px; } }
+
+/* Ein Widget = alle Abschnitte eines Moduls; sie stehen direkt im Raster, --hn-order hält die Reihenfolge des Geräts */
+.hn-widget { display: contents; }
+.hn-widget > * { order: var(--hn-order, 0); }
+.hn-heute-hinweis { order: 900; }
+.hn-heute-ende { order: 1000; }
 
 /* Status-Badge mit Icon (dreifach kodiert) */
 .hn-status .ws-icon { width: 14px; height: 14px; }
@@ -146,6 +164,18 @@ button.ws-agenda.hn-termin:hover { background: var(--surface-2); }
   background: var(--surface-3); border: 1px solid var(--border-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-popover); font-size: 13px; line-height: 18px; }
 .hn-toast span { flex: 1; }
 @media (min-width: 900px) { .hn-toast { bottom: var(--space-6); left: 248px; } }
+
+/* Heute anpassen / Datensicherung unter „Mehr“ */
+.hn-heute-knoepfe { display: flex; gap: var(--space-1); }
+.ws-list-item[data-done="true"] .ws-avatar { opacity: 0.5; }
+.hn-sicherung { display: flex; flex-direction: column; gap: var(--space-3); }
+.hn-sicherung .hn-dl dd { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+.hn-sicherung__aktionen { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.hn-sicherung__aktionen a.ws-btn { text-decoration: none; }
+.hn-details summary { cursor: pointer; color: var(--ink-muted); font-size: 13px; padding: var(--space-1) 0; }
+.hn-details[open] summary { margin-bottom: var(--space-2); }
+.hn-details .hn-log li { padding: 0 var(--space-1); }
+[id] { scroll-margin-top: 72px; }
 
 /* Module unter „Mehr“ */
 .hn-modul-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }

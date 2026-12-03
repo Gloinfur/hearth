@@ -80,6 +80,29 @@ Die privaten iCal-Adressen sind geheim (wer sie kennt, sieht alle Termine). Sie 
 
 Hearth holt die Kalender beim Anschauen, höchstens alle 15 Minuten; „Aktualisieren“ holt sofort. Wird eine Adresse in Google zurückgesetzt, die neue in `hearth.env` eintragen und neu starten.
 
+## 5b. Datensicherung (ab 0.5.0)
+
+Hearth sichert die ganze Datenbank **jede Nacht ab 3 Uhr** selbst nach `/opt/hearth/sicherung/hearth-JJJJ-MM-TT.db.gz` (konsistente Kopie, geprüft, gepackt). Aufbewahrt werden die letzten 14 Tage und von jedem der letzten 12 Monate die erste. War der Pi um 3 Uhr aus, holt Hearth die Sicherung nach. Stand, Fehler und „Jetzt sichern“ stehen in der App unter **Mehr › Datensicherung**.
+
+Die Sicherungen liegen auf derselben SD-Karte wie die Daten. Gegen einen Kartenausfall hilft nur eine Kopie woanders:
+
+- **Von Hand:** Mehr › Datensicherung › „Neueste herunterladen“ (Handy oder PC). Hearth erinnert, wenn das länger als 30 Tage her ist.
+- **Automatisch auf den PC** (Windows-Aufgabenplanung, z. B. täglich 20:00):
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File D:\99_claude-workspace\projects\hearth\deploy\sicherung_holen.ps1
+  ```
+  Legt die Dateien in `Dokumente\Hearth-Sicherung` ab (andere Ablage: `-Ziel "D:\…"`) und behält die letzten 60.
+
+**Zurückspielen** (Dienst wird kurz angehalten, der aktuelle Stand vorher als `hearth.db.<zeit>.vor-zuruecksichern` gesichert):
+
+```bash
+ssh pi
+sudo -iu hearth bash /opt/hearth/app/deploy/pi/zuruecksichern.sh                          # zeigt die Sicherungen
+sudo -iu hearth bash /opt/hearth/app/deploy/pi/zuruecksichern.sh hearth-2026-12-03.db.gz  # spielt eine zurück
+```
+
+Eine Datei vom PC vorher mit `scp hearth-….db.gz pi:/tmp/` hochladen und den vollen Pfad angeben (`/tmp/hearth-….db.gz`, lesbar für `hearth`: `chmod 644`).
+
 ## 6. Betrieb
 
 ```bash
@@ -95,11 +118,12 @@ podman stats --no-stream                          # Speicherverbrauch
 | Was | Wo |
 | --- | --- |
 | Datenbank | `/opt/hearth/daten/hearth.db` (eine Datei, SQLite) |
-| Sicherungen vor jedem Update | `/opt/hearth/sicherung/` (die letzten 10) |
+| Nächtliche Sicherungen | `/opt/hearth/sicherung/hearth-JJJJ-MM-TT.db.gz` (14 Tage + 12 Monate, siehe 5b) |
+| Sicherungen vor jedem Update | `/opt/hearth/sicherung/hearth.db.<zeit>.vor-<version>` (die letzten 10) |
 | Konfiguration, iCal-Adressen | `/opt/hearth/hearth.env` (nur dort, nie ins Repo; siehe 5a) |
 | Laufende Version | `/opt/hearth/app` → `/opt/hearth/releases/<version>` (die letzten 3 bleiben) |
 
-**Zurück zur vorigen Version:** `ln -sfn /opt/hearth/releases/<alt> /opt/hearth/app` (als root), dann als `hearth` `bash /opt/hearth/app/deploy/pi/aktualisieren.sh`. Die Datenbank bleibt, neue Migrationen werden aber nicht zurückgedreht: im Zweifel die Sicherung aus `/opt/hearth/sicherung/` zurückkopieren (Dienst vorher stoppen).
+**Zurück zur vorigen Version:** `ln -sfn /opt/hearth/releases/<alt> /opt/hearth/app` (als root), dann als `hearth` `bash /opt/hearth/app/deploy/pi/aktualisieren.sh`. Die Datenbank bleibt, neue Migrationen werden aber nicht zurückgedreht: im Zweifel die passende Sicherung mit `deploy/pi/zuruecksichern.sh` einspielen (siehe 5b).
 
 ## 7. Wenn etwas hakt
 

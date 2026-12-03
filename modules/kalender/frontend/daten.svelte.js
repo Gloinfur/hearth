@@ -2,7 +2,7 @@
 // Termine kommen fertig ausgerechnet vom Backend (Wiederholungen, Ausnahmen, Zeitzone Europe/Berlin);
 // hier werden sie nur auf Tage verteilt und gefiltert.
 
-import { api, datum } from '$kern';
+import { api, auffrischen, datum, einmalGleichzeitig } from '$kern';
 
 const AUS = 'hearth.kalender.aus';
 
@@ -73,15 +73,63 @@ export async function laden() {
   }
 }
 
-/** Lädt neu, sobald die App wieder sichtbar wird. Gibt Aufräumfunktion zurück. */
+/** Lädt jetzt und wieder, wenn die App sichtbar wird, alle 10 Minuten und nach Mitternacht. Gibt Aufräumfunktion zurück. */
 export function beobachten() {
-  laden();
-  const sichtbar = () => document.visibilityState === 'visible' && laden();
-  document.addEventListener('visibilitychange', sichtbar);
+  const ab = auffrischen(laden);
   return () => {
-    document.removeEventListener('visibilitychange', sichtbar);
+    ab();
     clearTimeout(nachladen);
   };
+}
+
+// ---------- Heute (Widget und Kennzahlen teilen sich diese Daten) ----------
+
+export const heute = $state({
+  /** Termine von heute und morgen */
+  termine: [],
+  /** Geburtstage der nächsten 14 Tage; null = kein Geburtstagskalender eingerichtet */
+  geburtstage: null,
+  geladen: false,
+  fehler: null
+});
+
+let heuteNachladen = null;
+let heuteVersuche = 0;
+
+const heuteHolen = einmalGleichzeitig(async () => {
+  const von = datum.heute();
+  try {
+    const [r, g] = await Promise.all([zeitraumLaden(von, datum.plusTage(von, 1)), api.get('kalender/geburtstage?tage=14')]);
+    // Kalenderliste teilen, damit Farben und Namen im Detail stimmen
+    kal.kalender = r.kalender;
+    heute.termine = r.termine;
+    heute.geburtstage = g.kalender.length ? g.geburtstage : null;
+    heute.fehler = null;
+    clearTimeout(heuteNachladen);
+    // Läuft im Backend gerade ein Abruf, kurz danach noch einmal fragen (höchstens 3×)
+    if (heuteVersuche < 3 && [...r.kalender, ...g.kalender].some((k) => k.laeuft)) {
+      heuteVersuche++;
+      heuteNachladen = setTimeout(heuteHolen, 4000);
+    } else heuteVersuche = 0;
+  } catch (e) {
+    heute.fehler = e.message;
+  } finally {
+    heute.geladen = true;
+  }
+});
+
+/** Für Widget und Kennzahlen auf „Heute“. Gibt Aufräumfunktion zurück. */
+export function heuteBeobachten() {
+  const ab = auffrischen(heuteLaden);
+  return () => {
+    ab();
+    clearTimeout(heuteNachladen);
+  };
+}
+
+function heuteLaden() {
+  heuteVersuche = 0;
+  return heuteHolen();
 }
 
 export function wocheSetzen(montag) {
