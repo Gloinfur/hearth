@@ -1,0 +1,13 @@
+{
+  "id": "verteilung",
+  "name": "Verteilung",
+  "icon": "scale",
+  "position": 50,
+  "version": "1.0.0",
+  "aktiv": true,
+  "stand": "bereit",
+  "phase": 7,
+  "widget": true,
+  "widget_position": 50,
+  "beschreibung": "Wer hat in letzter Zeit wie viel im Haushalt erledigt, gekocht, geplant und eingekauft. Kein Wettbewerb, eher fürs Bauchgefühl."
+}
