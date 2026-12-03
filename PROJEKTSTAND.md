@@ -6,10 +6,10 @@
 
 | | |
 | --- | --- |
-| **Status** | Phase 5 (Heute-Seite, Feinschliff, Backup) umgesetzt: Hearth 0.5.0 lokal getestet, **noch nicht auf dem Pi**. Auf dem Pi läuft 0.4.0 |
+| **Status** | Phasen 6–8 (Wochenplan, Einkaufsliste, Faire Verteilung, Wetter, Wandtablet) umgesetzt: Hearth **0.8.0** lokal getestet und committet, **noch nicht auf dem Pi**. Auf dem Pi läuft 0.4.0 |
 | **Ordner** | `D:\99_claude-workspace\projects\hearth` (eigenes Git-Repo, lokal, ohne Remote) |
 | **Design System** | Werkstatt als Submodul `vendor/styleguides`, Tag `werkstatt-v1.1.0` |
-| **Zuletzt aktualisiert** | 2026-12-03 |
+| **Zuletzt aktualisiert** | 2026-12-03 (Phase 8) |
 
 ---
 
@@ -177,6 +177,11 @@ haushalt_aufgabe     id, name, raum, intervall_tage, zustaendig (Pflicht), hinwe
 haushalt_pflanze     id, name, standort, intervall_tage, hinweis, zuletzt, angelegt, geloescht
 haushalt_log         id, typ (aufgabe/pflanze), ref_id, person, datum, zeitpunkt, vorher
 kalender_stand       quelle, fingerabdruck, abgerufen, versucht, fehler, ereignisse (JSON)  -- nur Zwischenspeicher, nie die Adressen
+essen_plan           datum (PK), gericht_id ODER text, von, geaendert              -- ein Eintrag je Tag (Phase 6)
+einkauf_eintrag      id, name, menge, quelle, von, angelegt, erledigt, erledigt_von, entfernt
+einkauf_stand        id=1, version                                                  -- zählt jede Änderung, für den Live-Abgleich
+wetter_ort           id=1, gewählter Ort (Name, Koordinaten, Zeitzone)              -- ein Ort für alle Geräte
+wetter_stand         Zwischenspeicher der Vorhersage (JSON, Abrufzeit, Fehler)
 ```
 
 Haushalt umgesetzt in Phase 2 (`modules/haushalt/backend/migrations/001_haushalt.sql`); Fälligkeit wird nicht gespeichert, sondern berechnet (siehe 7.2).
@@ -278,6 +283,25 @@ Gerichte umgesetzt in Phase 3 (`modules/essen/backend/migrations/001_essen.sql`)
 | T9 | Sicherung enthält die ganze Datenbank inkl. Kalender-Zwischenspeicher (gepackt klein); Download ist wie die übrige API ohne Passwort, nur im Heimnetz | Einfach und vollständig; Schutz nach außen wie in V1 entschieden |
 | T10 | Kern neu: `auffrischen`, `einmalGleichzeitig`, `uhr`, `datum.ausIso` in `$kern`; Icons Pfeil hoch/runter, Auge, Download, Datenbank; `hn-metrics`, `hn-kennzahl`, `hn-widget` in `app.css` | Für Werkstatt v1.1.1 vormerken: Kennzahl-Kachel als Link mit Statusfarbe |
 
+### 7.6 Annahmen aus Phase 6–8 (2026-12-03, von Claude ohne Rückfrage getroffen, bitte bestätigen oder ändern)
+
+Auftrag von Jan: Einkaufsliste (geteilt, live, aus den Gerichten), Wochenplan fürs Essen, Faire Verteilung, Wandtablet-Modus. Umgesetzt nacheinander als 0.6.0, 0.7.0 und 0.8.0.
+
+| Nr. | Annahme | Warum |
+| --- | --- | --- |
+| E1 | Wochenplan im Modul `essen` (Tab „Wochenplan“, `/essen/plan`): **ein Eintrag je Tag** (Abendessen), entweder ein Gericht aus der Sammlung oder freier Text (Schnellwahl „Reste“, „Auswärts essen“, „Pizza bestellen“). Woche Mo–So mit Vor/Zurück. „Leere Tage füllen“ würfelt wie G7 für die freien Tage ab heute, ohne Gerichte doppelt in der Woche | Familie plant ein Essen am Tag; freier Text, weil nicht alles ein Gericht ist |
+| E2 | „Heute“: Essens-Kachel zeigt vorrangig „Heute gekocht“, sonst „Heute gibt es“ (aus dem Plan, mit „Heute gekocht“-Knopf), sonst die Essensidee mit „Für heute planen“. Darunter „Morgen: …“ zum Antippen | Plan sichtbar auf Heute, wie gewünscht |
+| E3 | Neues Modul `einkauf` (eigene Navigation, Kennzahl „Einkauf“ auf Heute, kein Widget): Einträge mit Menge, Quelle („Lasagne (Mi)“) und wer es eingetragen hat. Gleicher Name schon offen → Mengen werden zusammengezählt („200 g“ + „300 g“ = „500 g“, sonst „1 Dose + 400 g“). Abhaken legt es „in den Wagen“, Abgehaktes verschwindet am nächsten Tag; Löschen mit Rückgängig | Einkaufsliste ohne Pflegeaufwand |
+| E4 | **Live ohne WebSocket:** solange die Einkaufsseite sichtbar ist, fragt sie alle 4 Sekunden „hat sich seit Stand X etwas geändert?“ (Antwort meist nur `unveraendert`); Wandtablet alle 30 Sekunden | Pi 3 mit einem uvicorn-Worker; WebSockets wären mehr Aufwand ohne spürbaren Vorteil |
+| E5 | „Aus dem Wochenplan“ schlägt die Zutaten der geplanten Gerichte (heute bis Sonntag, umstellbar) zur Auswahl vor. Schon offen auf der Liste → abgewählt, Grundvorrat (Salz, Pfeffer, Öl, Wasser) → abgewählt. Nichts landet ohne Bestätigung auf der Liste | Vorrat kennt Hearth nicht; Haken setzen geht schneller als löschen |
+| E6 | Neu im Kern: **Dienste** (`anbieten` / `dienste` in `modul_api`). Ein Modul fragt Daten anderer Module ab, ohne deren Tabellen zu kennen (`einkauf.zutaten`, `verteilung.beitraege`); ausgeschaltete oder kaputte Module antworten nicht | Regel 2 aus 2.3 bleibt gültig, Module bleiben austauschbar |
+| E7 | Handy-Navigation unten: Heute + **4** Module + Mehr (statt 3, P8), damit Einkauf direkt erreichbar ist | Einkauf braucht man im Laden mit einer Hand |
+| V1 | Neues Modul `verteilung` („Wer macht was“, Seite und Kachel auf Heute über 14 Tage): zählt Abhaken von Aufgaben und Pflanzen, „Heute gekocht“, geplante Essen und Einkaufstage (Tage mit Abgehaktem). **Jedes Abhaken zählt gleich viel**, keine Gewichtung nach Aufwand. Zeiträume 7 Tage, 30 Tage, 3 Monate | Kein Wettbewerb, nur Bauchgefühl; eine Gewichtung wäre ein Streitpunkt |
+| V2 | Ton: freundliche Einschätzung statt Punktestand („ziemlich ausgeglichen“ bis 60 %, „… hat etwas mehr gemacht“, ab 70 % „deutlich mehr“), dazu „übernommen“, wenn jemand die Aufgabe des anderen erledigt hat, und ein Dankessatz. Unter 6 Einträgen keine Einschätzung | Wunsch „kein Wettbewerb“ |
+| W1 | Neues Modul `wetter` mit **Open-Meteo** (kein Konto, kein Schlüssel). Der Ort wird **in der App gesucht** (Seite Wetter, „Ort wählen“) und gilt für alle Geräte. Vorhersage 30 Minuten zwischengespeichert, nach einem Fehler 5 Minuten Pause; der letzte Stand bleibt sichtbar | Ort war nicht bekannt; so muss niemand eine Datei auf dem Pi ändern |
+| W2 | Wandtablet unter **`/wand`** (Link unter Mehr › Wandtablet): große Uhr, Datum, Karten von Wetter, Terminen (heute, morgen, Geburtstage bis 3 Tage), Essen (heute, morgen), Einkaufsliste (bis 12) und Haushalt (Fälliges mit Person, Pflanzen). Nur lesen, braucht **kein Profil**. Hell 7–21 Uhr, sonst dunkel (je Gerät umstellbar), 22–6 Uhr zusätzlich gedimmt, Leiste blendet nach 8 Sekunden aus | Ruhige Flur-Ansicht; Bildschirm anlassen per Wake Lock geht ohne HTTPS nicht, daher Hinweis auf die Tablet-Einstellung |
+| W3 | Modulvertrag erweitert: optionaler Baustein `Wand` und `wand_position` in `module.json` | Wie Kennzahlen (T2): der Kern kennt keine Modultabellen |
+
 ## 8. Offene Fragen
 
 - [x] Variante A (FastAPI) oder B (PocketBase)? → **A, entschieden 2026-11-30**
@@ -301,7 +325,10 @@ Gerichte umgesetzt in Phase 3 (`modules/essen/backend/migrations/001_essen.sql`)
 | 3 | Modul Gerichte | erledigt (2026-12-01), läuft auf dem Pi |
 | 4 | Modul Kalender + Geburtstage (Google) | erledigt (2026-12-02), läuft auf dem Pi |
 | 5 | „Heute“-Seite mit Widgets, Feinschliff, Backup | umgesetzt (2026-12-03), 0.5.0 noch nicht auf dem Pi |
-| 6+ | Erweiterungen (Einkaufsliste, Essensplan, Benachrichtigungen …) | – |
+| 6 | Wochenplan fürs Essen + gemeinsame Einkaufsliste (live) | umgesetzt (2026-12-03), 0.6.0 |
+| 7 | Faire Verteilung („Wer macht was“) | umgesetzt (2026-12-03), 0.7.0 |
+| 8 | Wetter + Wandtablet-Modus | umgesetzt (2026-12-03), 0.8.0, noch nicht auf dem Pi |
+| später | **Push-Erinnerungen** (erst mit HTTPS), **Charlotte-Bereich**, **Verträge/Ablaufdaten** (Kündigungsfristen, TÜV, Ausweise) | vorgemerkt, nicht begonnen |
 
 ---
 
@@ -343,11 +370,14 @@ Gerichte umgesetzt in Phase 3 (`modules/essen/backend/migrations/001_essen.sql`)
 
 - **2026-12-03** – Phase 5 umgesetzt (Annahmen T1–T10 in 7.5), Version **0.5.0**, Module Haushalt, Kalender und Essen je 1.1.0. **Heute:** Kennzahlen-Leiste (Überfällig, Heute fällig, Termine) als neuer optionaler Baustein `Kennzahlen` im Modulvertrag; Reihenfolge der Widgets über `widget_position` in `module.json`, je Gerät unter „Mehr › Heute anpassen“ verschiebbar und ausblendbar; feste `order`-Werte entfernt. **Feinschliff:** zentrales Auffrischen im Kern (sichtbar, alle 10 Minuten, nach Mitternacht) ersetzt die `visibilitychange`-Abfragen der Module, Widget und Kennzahlen teilen sich eine Anfrage; Kalender-Daten für „Heute“ in `daten.svelte.js` geteilt; Geburtstage werden nachgeladen, wenn beim ersten Blick der Abruf noch läuft (vorher blieb der Abschnitt bis zum nächsten Öffnen leer); Begrüßung nach Tageszeit. **Backup:** `backend/hearth/sicherung.py` (nächtlich ab 3 Uhr, Online-Backup + Prüfung + gzip, 14 Tage + 12 Monate), API `GET/POST /api/kern/sicherungen`, `GET /api/kern/sicherungen/{name|neueste}`, „Mehr › Datensicherung“ (Stand, Fehler, jetzt sichern, herunterladen, Erinnerung nach 30 Tagen), Container bekommt `/opt/hearth/sicherung` als `/sicherung`, neu `deploy/pi/zuruecksichern.sh` und `deploy/sicherung_holen.ps1`; Doku `INSTALLATION.md` 5b, `modules/README.md`. **Getestet:** 76 Backend-Tests grün (9 neu: Sicherung vollständig trotz offenem WAL, Ersetzen am selben Tag, Aufbewahrung über 15 Monate, fremde Dateien bleiben, Fälligkeit ab 3 Uhr, nur gültige Namen, API mit Download und Fehlerstatus); Frontend-Build ohne Warnungen; im Browser lokal mit Testdaten und zwei Testkalendern geprüft (Desktop und Handy: Kennzahlen inkl. Abhaken, Umordnen, Ausblenden mit Hinweis, Sicherung jetzt/automatisch nach Start, Auffrischen lädt jedes Modul genau einmal; keine Konsolenfehler); `sicherung_holen.ps1` gegen den lokalen Server geprüft. **Nicht getestet:** auf dem Pi (Container mit zweitem Volume, `zuruecksichern.sh`), echtes Verhalten über Mitternacht.
 
+- **2026-12-03** – Phasen 6–8 umgesetzt (Annahmen E1–E7, V1–V2, W1–W3 in 7.6), nach Jans Wahl der Ideen 1, 2, 4 und 7; die übrigen Ideen (Push-Erinnerungen, Charlotte-Bereich, Verträge/Ablaufdaten) stehen als „später“ in der Roadmap. **0.6.0** (Commit `29ef4fd`): Wochenplan im Modul `essen` 1.2.0 (Migration `002_plan.sql`, Seite `/essen/plan`, Auswahl-Sheet, „Leere Tage füllen“, Heute-Kachel mit Plan), neues Modul `einkauf` (Liste mit Mengen-Zusammenführung, Live-Abgleich alle 4 s, Vorschläge aus dem Wochenplan, Kennzahl), Kern-Dienste. **0.7.0** (Commit `7317ec4`): Modul `verteilung` 1.0.0 mit Seite und Kachel. **0.8.0** (Commit `1345f92`): Modul `wetter` 1.0.0 (Open-Meteo, Ortssuche in der App, Seite, Kachel), Wandtablet `/wand` mit Wand-Bausteinen von Wetter, Kalender, Essen, Einkauf und Haushalt, Abschnitt „Mehr › Wandtablet“, Doku `modules/README.md` (Dienste, Wand). **Getestet:** 95 Backend-Tests grün (neu: Wochenplan, Einkauf inkl. Zusammenführen und Stand-Abfrage, Dienste, Verteilung, Wetter mit nachgebildetem Open-Meteo); Frontend-Build ohne Warnungen; im Browser lokal mit Testdaten geprüft (Handy: Wochenplan, Füllen, Auswahl, Zutaten übernehmen, Live-Abgleich zwischen zwei Geräten innerhalb von 5 s, Verteilung; Wetter mit echter Ortssuche; Wandtablet 1280×800 hell und dunkel; Heute; keine Konsolenfehler). **Nicht getestet:** Wand-Karte des Kalenders mit echten Terminen (Testdaten ohne Kalender, nur Build), echtes Tablet, Pi.
+
 ## 11. Nächster Schritt
 
-1. **Jan:** 0.5.0 aufspielen (`./deploy/aufspielen.sh`), danach unter „Mehr › Datensicherung“ einmal „Jetzt sichern“ und „Neueste herunterladen“ probieren. Optional `deploy/sicherung_holen.ps1` in der Windows-Aufgabenplanung eintragen (`INSTALLATION.md` 5b).
-2. **Jan:** Bei Gelegenheit prüfen, ob das Alter bei den Geburtstagen stimmt (K7); falls nicht, Jahreszahl in den Titel schreiben oder melden.
-3. **Jan:** Annahmen T1–T10 (7.5), K1–K10 (7.4), G1–G10 (7.3), H1–H10 (7.2) und P1–P12 (7.1) bestätigen oder ändern.
-4. **Jan:** Nach ein paar Tagen Speicher auf dem Pi ansehen (`free -h`, `podman stats --no-stream` als `hearth`) und ob jede Nacht eine Sicherung entsteht.
-5. **Werkstatt v1.1.1:** Tab-Markierung `bottom: 0` statt `-1px`; mehrzeiliges Textfeld (`hn-textarea`), Umschalter in Bernstein (`hn-fav`), anklickbarer Agenda-Eintrag (`hn-termin`) und Kennzahl-Kachel als Link mit Statusfarbe (`hn-kennzahl`) übernehmen (stehen bisher nur in Hearths `app.css`).
-6. **Phase 6+:** Erweiterungen auswählen (Einkaufsliste aus Zutaten, Wochen-Essensplan, Müllabfuhr, Benachrichtigungen erst mit HTTPS).
+1. **Jan:** 0.8.0 aufspielen (`./deploy/aufspielen.sh`; enthält 0.5.0–0.8.0, Migrationen laufen beim Start). Danach unter **Wetter** einmal den Ort wählen und unter „Mehr › Datensicherung“ einmal „Jetzt sichern“ probieren.
+2. **Jan:** Wandtablet einrichten: auf dem Tablet `http://192.168.178.28:8091/wand` öffnen, zum Startbildschirm hinzufügen, Bildschirm-Abschaltung in den Tablet-Einstellungen aus.
+3. **Jan:** Einkaufsliste und Wochenplan ein paar Tage zu zweit nutzen; melden, ob die Mengen-Zusammenführung und „Wer macht was“ sich richtig anfühlen.
+4. **Jan:** Annahmen E1–W3 (7.6), T1–T10 (7.5), K1–K10 (7.4), G1–G10 (7.3), H1–H10 (7.2) und P1–P12 (7.1) bestätigen oder ändern.
+5. **Jan:** Bei Gelegenheit prüfen, ob das Alter bei den Geburtstagen stimmt (K7); nach ein paar Tagen Speicher auf dem Pi ansehen (`free -h`, `podman stats --no-stream` als `hearth`).
+6. **Werkstatt v1.1.1:** Tab-Markierung `bottom: 0` statt `-1px`; `hn-textarea`, `hn-fav`, `hn-termin`, `hn-kennzahl` und die Wand-Klassen (`hn-wand-*`) prüfen und ggf. übernehmen.
+7. **Später:** Push-Erinnerungen (mit HTTPS), Charlotte-Bereich, Verträge/Ablaufdaten.
