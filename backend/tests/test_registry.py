@@ -54,7 +54,7 @@ class Registry(unittest.TestCase):
 
     def test_module_im_projekt_sind_gueltig(self):
         module = module_finden(PROJEKT_MODULE)
-        self.assertEqual([m.id for m in module], ["kalender", "essen", "einkauf", "haushalt", "verteilung"])
+        self.assertEqual([m.id for m in module], ["kalender", "essen", "einkauf", "haushalt", "verteilung", "wetter"])
         self.assertTrue(all(m.fehler is None for m in module), [m.fehler for m in module])
 
 

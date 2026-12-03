@@ -1,0 +1,14 @@
+{
+  "id": "wetter",
+  "name": "Wetter",
+  "icon": "wolke-sonne",
+  "position": 60,
+  "version": "1.0.0",
+  "aktiv": true,
+  "stand": "bereit",
+  "phase": 8,
+  "widget": true,
+  "widget_position": 5,
+  "wand_position": 10,
+  "beschreibung": "Wetter für euren Ort von Open-Meteo (ohne Konto): jetzt, die nächsten Stunden und 7 Tage."
+}

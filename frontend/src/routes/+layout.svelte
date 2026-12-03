@@ -52,6 +52,9 @@
       <button class="ws-btn ws-btn--primary" onclick={kernLaden}><Icon name="refresh" />Erneut versuchen</button>
     </Leer>
   </div>
+{:else if aktuell === 'wand'}
+  <!-- Wandtablet: Vollbild ohne Navigation, nur lesen, daher auch ohne Profil -->
+  {@render children()}
 {:else if !ichPerson() || zustand.wechseln}
   <WerBistDu />
 {:else}

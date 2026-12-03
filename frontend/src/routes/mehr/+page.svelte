@@ -102,6 +102,18 @@
     <p class="ws-subtle">Reihenfolge und Ausblenden gelten nur für dieses Gerät. Die Kennzahlen oben auf „Heute“ folgen der Reihenfolge.</p>
   </section>
 
+  <section class="hn-section" id="wand">
+    <div class="hn-section__head"><h2><Icon name="tablet" />Wandtablet</h2></div>
+    <div class="ws-card hn-wand-info">
+      <p>Große, ruhige Ansicht für den Flur: Uhr, Wetter, Termine, Essen, Einkauf und Haushalt. Braucht kein Profil, ist am Tag hell und abends dunkel.</p>
+      <a class="ws-btn ws-btn--primary" href="/wand" style="text-decoration: none"><Icon name="maximize" />Wandansicht öffnen</a>
+      <p class="ws-subtle">
+        Auf dem Tablet <span class="ws-mono">{location.origin}/wand</span> öffnen und über das Browsermenü „Zum Startbildschirm“ hinzufügen. Damit der
+        Bildschirm anbleibt, in den Einstellungen des Tablets die Bildschirm-Abschaltung ausschalten (oder „Bildschirm anlassen beim Laden“).
+      </p>
+    </div>
+  </section>
+
   <Sicherung />
 
   <section class="hn-section">

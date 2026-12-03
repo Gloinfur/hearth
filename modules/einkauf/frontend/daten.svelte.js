@@ -54,9 +54,9 @@ export const laden = einmalGleichzeitig(async () => {
 export const beobachten = () => auffrischen(laden);
 
 /** Zusätzlich alle paar Sekunden abgleichen (nur auf der Einkaufsseite und dem Wandtablet). Gibt Aufräumfunktion zurück. */
-export function liveHalten() {
+export function liveHalten(takt = TAKT_MS) {
   const ab = auffrischen(laden);
-  const t = setInterval(() => document.visibilityState === 'visible' && laden(), TAKT_MS);
+  const t = setInterval(() => document.visibilityState === 'visible' && laden(), takt);
   return () => {
     ab();
     clearInterval(t);

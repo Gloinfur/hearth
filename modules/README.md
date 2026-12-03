@@ -7,7 +7,7 @@ modules/<id>/
   module.json                 Pflicht
   backend/__init__.py         optional: FastAPI-Router (Variable `router`)
   backend/migrations/NNN_*.sql optional: eigene Tabellen, Präfix <id>_
-  frontend/index.js           optional: { Seite, Widget, Kennzahlen } als Svelte-Komponenten
+  frontend/index.js           optional: { Seite, Widget, Kennzahlen, Wand } als Svelte-Komponenten
 ```
 
 ## module.json
@@ -23,6 +23,7 @@ modules/<id>/
 | `stand` | `bereit` oder `geplant` (geplant = Platzhalterseite) |
 | `widget` | `true`, wenn das Frontend ein Widget für „Heute“ hat |
 | `widget_position` | Reihenfolge der Widgets auf „Heute“ (ohne Angabe wie `position`). Jedes Gerät kann sie unter „Mehr › Heute anpassen“ ändern und Widgets ausblenden |
+| `wand_position` | Reihenfolge auf dem Wandtablet (`/wand`), nur für Module mit `Wand`-Baustein (ohne Angabe wie `widget_position`) |
 | `beschreibung` | ein Satz, erscheint auf der Platzhalterseite und unter „Mehr“ |
 
 ## Regeln
@@ -83,7 +84,8 @@ def vorschlaege(zugang: Dienstzugang = Depends(dienste)):
 import Seite from './Seite.svelte';           // Props: { modul, pfad }
 import Widget from './Widget.svelte';         // Props: { modul }, ein oder mehrere <section class="hn-section"> (hn-span = volle Breite)
 import Kennzahlen from './Kennzahlen.svelte'; // Props: { modul }, optional: Kacheln für die Leiste oben auf „Heute“
-export default { Seite, Widget, Kennzahlen };
+import Wand from './Wand.svelte';             // Props: { modul }, optional: Karte fürs Wandtablet (/wand)
+export default { Seite, Widget, Kennzahlen, Wand };
 ```
 
 **Kennzahlen** rendern eine oder mehrere Kacheln direkt (ohne Hülle), jede als Link zum Modul:
@@ -97,6 +99,18 @@ export default { Seite, Widget, Kennzahlen };
 ```
 
 `hn-kennzahl--danger` / `hn-kennzahl--info` färben Zahl und Icon (nur, wenn es etwas zu tun gibt). Widget und Kennzahlen teilen sich die Daten des Moduls; damit sie nicht doppelt laden, die Ladefunktion mit `einmalGleichzeitig` umhüllen.
+
+**Wand** zeigt eine ruhige Karte fürs Wandtablet, nur lesen (keine Knöpfe, kein Profil nötig, `ich` ist dort leer):
+
+```svelte
+<section class="hn-wand-karte">
+  <div class="hn-wand-karte__kopf"><Icon name="cart" />Einkaufen</div>
+  <div class="hn-wand-zeile">Großer Text</div>          <!-- oder <ul class="hn-wand-liste"><li><span class="hn-wand-zeit">9:00</span>…</li></ul> -->
+  <div class="hn-wand-klein">Zusatz</div>
+</section>
+```
+
+Hat das Modul gerade nichts zu zeigen, darf die Karte ganz fehlen.
 
 **Aktuell bleiben:** `onMount(() => auffrischen(laden))` statt eigener `visibilitychange`-Abfragen. Der Kern ruft `laden` sofort, wenn die App wieder sichtbar wird, alle 10 Minuten (Wandtablet) und nach Mitternacht. `uhr.tag` (heute als `JJJJ-MM-TT`) ändert sich um Mitternacht, `uhr.stand` bei jedem Auffrischen.
 

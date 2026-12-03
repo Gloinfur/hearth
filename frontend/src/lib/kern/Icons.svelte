@@ -43,5 +43,16 @@
   <symbol id="i-cart" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2" /><circle cx="17" cy="19" r="2" /><path d="M17 17H6V3H4m2 2 14 1-1 7H6" /></symbol>
   <symbol id="i-scale" viewBox="0 0 24 24"><path d="M7 20h10M6 6l6-1 6 1M12 3v17M9 12 6 6l-3 6a3 3 0 0 0 6 0m12 0-3-6-3 6a3 3 0 0 0 6 0" /></symbol>
   <symbol id="i-heart" viewBox="0 0 24 24"><path d="M19.5 12.57 12 20l-7.5-7.43A5 5 0 1 1 12 6.01a5 5 0 1 1 7.5 6.57" /></symbol>
+  <!-- Wetter -->
+  <symbol id="i-wolke" viewBox="0 0 24 24"><path d="M6.66 18C4.09 18 2 15.98 2 13.5s2.09-4.5 4.66-4.5c.39-1.76 1.79-3.2 3.67-3.77 1.88-.58 3.93-.21 5.38.96 1.44 1.16 2.08 3 1.68 4.81h.99c1.9 0 3.45 1.57 3.45 3.5S20.3 18 18.38 18H6.66" /></symbol>
+  <symbol id="i-wolke-sonne" viewBox="0 0 24 24"><path d="M8.5 19a4.5 4.5 0 1 1 1.1-8.86A5.5 5.5 0 0 1 20 12.5 3.25 3.25 0 0 1 19.25 19z" /><path d="M8.5 7.5A3 3 0 0 0 4 8.5M7.5 3.5v1M3 5l.7.7M2 10h1" /></symbol>
+  <symbol id="i-wolke-mond" viewBox="0 0 24 24"><path d="M8.5 19a4.5 4.5 0 1 1 1.1-8.86A5.5 5.5 0 0 1 20 12.5 3.25 3.25 0 0 1 19.25 19z" /><path d="M7.6 6.4A3.5 3.5 0 0 0 3.5 9.6 3 3 0 0 1 6 7a3 3 0 0 1 1.6-.6z" /></symbol>
+  <symbol id="i-regen" viewBox="0 0 24 24"><path d="M7 16a4.5 4.5 0 1 1 1.1-8.86A5.5 5.5 0 0 1 18.5 9.5 3.25 3.25 0 0 1 17.75 16z" /><path d="m9 19-1 2m5-2-1 2m5-2-1 2" /></symbol>
+  <symbol id="i-schnee" viewBox="0 0 24 24"><path d="M7 15a4.5 4.5 0 1 1 1.1-8.86A5.5 5.5 0 0 1 18.5 8.5 3.25 3.25 0 0 1 17.75 15z" /><path d="M8 18h.01M12 18h.01M16 18h.01M10 21h.01M14 21h.01" /></symbol>
+  <symbol id="i-nebel" viewBox="0 0 24 24"><path d="M5 10h14M3 14h18M5 18h14M7 6h10" /></symbol>
+  <symbol id="i-gewitter" viewBox="0 0 24 24"><path d="M7 15a4.5 4.5 0 1 1 1.1-8.86A5.5 5.5 0 0 1 18.5 8.5 3.25 3.25 0 0 1 17.75 15" /><path d="m13 12-2 4h3l-2 4" /></symbol>
+  <symbol id="i-wind" viewBox="0 0 24 24"><path d="M5 8h8.5a2.5 2.5 0 1 0-2.34-3.24M3 12h15.5a2.5 2.5 0 1 1-2.34 3.24M4 16h5.5a2.5 2.5 0 1 1-2.34 3.24" /></symbol>
+  <symbol id="i-maximize" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M4 16v2a2 2 0 0 0 2 2h2m8-16h2a2 2 0 0 1 2 2v2m-4 12h2a2 2 0 0 0 2-2v-2" /></symbol>
+  <symbol id="i-tablet" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M17 12h.01" /></symbol>
   <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M4 7h3a1 1 0 0 0 1-1V5a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0-1 1v3a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-1a2 2 0 0 0-4 0v1a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a2 2 0 0 0 0-4H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1" /></symbol>
 </svg>

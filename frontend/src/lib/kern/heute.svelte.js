@@ -49,6 +49,13 @@ export function kennzahlenModule(module = zustand.module) {
     .sort((a, b) => rang(a) - rang(b) || a.widget_position - b.widget_position);
 }
 
+/** Eingeschaltete Module mit Baustein fürs Wandtablet, nach module.json "wand_position" */
+export function wandModule(module = zustand.module) {
+  return module
+    .filter((m) => m.aktiv && frontends[m.id]?.Wand)
+    .sort((a, b) => (a.wand_position ?? a.widget_position) - (b.wand_position ?? b.widget_position) || a.id.localeCompare(b.id));
+}
+
 export const widgetSichtbar = (id) => !heuteAufbau.aus.includes(id);
 
 export function widgetUmschalten(id) {
