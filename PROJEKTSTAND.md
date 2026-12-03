@@ -6,7 +6,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Phase 4 (Kalender + Geburtstage) fertig als Hearth 0.4.0, lokal getestet; Aufspielen und iCal-Adressen eintragen durch Jan steht aus. Auf dem Pi läuft 0.3.0 (Gerichte) |
+| **Status** | Phase 4 (Kalender + Geburtstage) abgeschlossen: Hearth 0.4.0 läuft auf dem Pi, die Kalender funktionieren mit den echten iCal-Adressen. Nächstes: Phase 5 |
 | **Ordner** | `D:\99_claude-workspace\projects\hearth` (eigenes Git-Repo, lokal, ohne Remote) |
 | **Design System** | Werkstatt als Submodul `vendor/styleguides`, Tag `werkstatt-v1.1.0` |
 | **Zuletzt aktualisiert** | 2026-12-02 |
@@ -284,7 +284,7 @@ Gerichte umgesetzt in Phase 3 (`modules/essen/backend/migrations/001_essen.sql`)
 | 1 | Grundgerüst: Kern, Modul-Registry, Profile, Navigation, Werkstatt eingebunden, Deployment auf Pi (PWA erst mit HTTPS) | erledigt (2026-12-01) |
 | 2 | Modul Haushalt (Aufgaben + Pflanzen) – geringste Abhängigkeiten, schneller Nutzen | erledigt (2026-12-01), läuft auf dem Pi |
 | 3 | Modul Gerichte | erledigt (2026-12-01), läuft auf dem Pi |
-| 4 | Modul Kalender + Geburtstage (Google) | fertig (2026-12-02), Aufspielen und Adressen eintragen offen |
+| 4 | Modul Kalender + Geburtstage (Google) | erledigt (2026-12-02), läuft auf dem Pi |
 | 5 | „Heute“-Seite mit Widgets, Feinschliff, Backup | – |
 | 6+ | Erweiterungen (Einkaufsliste, Essensplan, Benachrichtigungen …) | – |
 
@@ -324,9 +324,11 @@ Gerichte umgesetzt in Phase 3 (`modules/essen/backend/migrations/001_essen.sql`)
 
 - **2026-12-02** – Phase 4 Modul Kalender umgesetzt (Annahmen K1–K10 in 7.4), Version **0.4.0**, Modul `kalender` 1.0.0 (`stand: bereit`, Widget an). Auf Jans Wunsch **beliebig viele Kalender in einer Ansicht** (Familie, Jan, Julia, Geburtstage, weitere), je Kalender eine Zeile `HEARTH_ICAL_<KENNUNG>` in `/opt/hearth/hearth.env`. Backend `modules/kalender/backend/`: eigener iCal-Leser `ical.py` (Wiederholungen, Ausnahmen, geänderte Einzeltermine, Zeitzonen, ganztägig/mehrtägig) ohne Zusatzpakete, Abruf per `urllib` im Hintergrund höchstens alle 15 Minuten, Zwischenspeicher `kalender_stand` (Migration `001_kalender.sql`), Routen `kalender`, `termine`, `geburtstage`, `aktualisieren`; Fehlermeldungen nennen nie die Adresse. Frontend `modules/kalender/frontend/`: Wochenansicht (Handy Liste, Desktop sieben Spalten), Kalender ein-/ausblenden je Gerät, Details, Hinweis bei Abruffehlern, Leerzustand mit Anleitung; Widget „Termine“ (heute, morgen) und „Geburtstage“ (14 Tage) für Heute. Doku: `INSTALLATION.md` Abschnitt 5a, `deploy/hearth.env.beispiel`. **Getestet:** 67 Backend-Tests grün (21 neu: Leser mit Serien, Ausnahmen, Sommerzeit, 29. Februar, Vorspulen; API mit fünf Kalendern, Einladung in zwei Kalendern, Geburtstage mit Alter, Zwischenspeicher und Neustart, geänderte Adresse, Abruffehler ohne Adresse); Messung: 2,3-MB-Kalender in 0,4 s gelesen (PC, Pi ca. 10× langsamer, läuft im Hintergrund), Woche aus 300 Serien in 0,06 s. Frontend-Build ohne Warnungen; im Browser lokal mit vier Testkalendern über einen lokalen Webserver und einem absichtlich fehlerhaften geprüft (Desktop und Handy: Woche, Vor/Zurück, Ausblenden, Details, Heute-Abschnitte, gelbe Fehlermeldung; keine Konsolenfehler). **Nicht getestet:** echte Google-Adressen und der Pi (kein Zugriff).
 
+- **2026-12-03** – Jan hat die iCal-Adressen in `/opt/hearth/hearth.env` eingetragen und **0.4.0 auf den Pi aufgespielt**; Rückmeldung: funktioniert mit den Kalendern. Phase 4 abgeschlossen.
+
 ## 11. Nächster Schritt
 
-1. **Jan:** Kalender eintragen und 0.4.0 aufspielen, genau wie in `INSTALLATION.md` Abschnitt 5a: Adressen in Google holen („Privatadresse im iCal-Format“), auf dem Pi `nano /opt/hearth/hearth.env`, je Kalender `HEARTH_ICAL_FAMILIE=…`, `HEARTH_ICAL_JAN=…`, `HEARTH_ICAL_JULIA=…`, `HEARTH_ICAL_GEBURTSTAGE=…`; danach in WSL `cd /mnt/d/99_claude-workspace/projects/hearth && ./deploy/aufspielen.sh`. Unter „Kalender“ prüfen, ob alle ohne gelbe Meldung erscheinen und ob das Alter bei Geburtstagen stimmt (K7).
+1. **Jan:** Bei Gelegenheit prüfen, ob das Alter bei den Geburtstagen stimmt (K7); falls nicht, Jahreszahl in den Titel schreiben oder melden.
 2. **Jan:** Annahmen K1–K10 (7.4), G1–G10 (7.3), H1–H10 (7.2) und P1–P12 (7.1) bestätigen oder ändern.
 3. **Jan:** Nach ein paar Tagen Speicher auf dem Pi ansehen (`free -h`, `podman stats --no-stream` als `hearth`).
 4. **Werkstatt v1.1.1:** Tab-Markierung `bottom: 0` statt `-1px`; mehrzeiliges Textfeld (`hn-textarea`), Umschalter in Bernstein (`hn-fav`) und anklickbarer Agenda-Eintrag (`hn-termin`) übernehmen (stehen bisher nur in Hearths `app.css`).
